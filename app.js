@@ -19,7 +19,7 @@ const check=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
 async function init(){
   user=(await db.auth.getSession()).data.session?.user;
   if(!user){document.body.className='intro';$('#app').innerHTML=`<div class="brand">${LOGO}<b>Bobo Online Store</b></div><div class="stage">${[['Keripik Kentang','Rp12.000','#e3d0fb','🍟'],['Air Mineral','Rp4.000','#bcd6ff','💧']].map(([n,p,c,i],x)=>`<div class="float f${x}"><div style="background:${c}"><b>${n}</b><span>${i}</span></div><small>${p}</small><em>Add To Cart</em></div>`).join('')}<i class="bub b0">🛒</i><i class="bub b1">♥</i></div>
-  <h1>Your Favorite<br>Needs, <span class="thin">Anytime</span></h1><p><small>Belanja dari rumah di Bobo Online Store.</small></p><button class="dark full big" data-a="start">Get Start</button>`;return}
+  <h1>Your Favorite<br>Needs, <span class="thin">Anytime</span></h1><p><small>Belanja dari rumah di Bobo Online Store.</small></p><button class="dark full big" data-a="start">Get Start</button><p style="text-align:center;margin-top:12px"><a class="priv" href="privasi.html"><small>Kebijakan Privasi</small></a></p>`;return}
   me=check(await db.from('profiles').select().eq('id',user.id).maybeSingle());
   if(!me)return profileForm();
   admin=check(await db.rpc('is_admin'));await refresh();
@@ -140,7 +140,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.1.3',REVISI=['Sambungan database Supabase','Ikon aplikasi memakai logo tas Bobo','Tumpukan kartu Rekomendasi Untukmu','Nama kategori di bawah ikon','Saklar Tersedia/Habis menggantikan stok','Upload bukti QRIS dan persetujuan admin','Batal otomatis bila 24 jam tanpa bukti','Info aplikasi lewat logo'];
+const VERSI='v.1.4',REVISI=['Halaman Kebijakan Privasi','Sambungan database Supabase','Ikon aplikasi memakai logo tas Bobo','Tumpukan kartu Rekomendasi Untukmu','Nama kategori di bawah ikon','Saklar Tersedia/Habis menggantikan stok','Upload bukti QRIS dan persetujuan admin','Batal otomatis bila 24 jam tanpa bukti','Info aplikasi lewat logo'];
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><ul>${REVISI.map(r=>`<li>${r}</li>`).join('')}</ul><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
