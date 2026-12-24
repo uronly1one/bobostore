@@ -41,10 +41,10 @@ async function shrink(file,size){
   const b=await createImageBitmap(file),s=Math.min(1,size/Math.max(b.width,b.height)),c=document.createElement('canvas');
   c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c;
 }
-async function studio(file){
+async function studio(file,onP){
   const {removeBackground}=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
-  const small=await new Promise(r=>shrink(file,1000).then(c=>c.toBlob(r,'image/png')));
-  const img=await createImageBitmap(await removeBackground(small));
+  const dl={},small=await new Promise(r=>shrink(file,1000).then(c=>c.toBlob(r,'image/png')));
+  const img=await createImageBitmap(await removeBackground(small,{progress:(k,c,t)=>{if(!t)return;if(k.startsWith('fetch')){dl[k]=[c,t];const v=Object.values(dl);onP(70*v.reduce((a,x)=>a+x[0],0)/v.reduce((a,x)=>a+x[1],0))}else onP(70+25*c/t)}}));
   const t=document.createElement('canvas');t.width=t.height=64;const tx=t.getContext('2d');tx.drawImage(img,0,0,64,64);
   const d=tx.getImageData(0,0,64,64).data;let x=0,y=0;
   for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;const [r,g,b]=[d[i],d[i+1],d[i+2]],mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;if(c<30)continue;
@@ -59,7 +59,7 @@ const ICON={Semua:'✦',Makanan:'🍜',Minuman:'🥤',Snack:'🍿',Sembako:'🌾
 const card=p=>`<article class="card" style="background:${esc(p.color)}" data-a="open" data-id="${p.id}"><div><b class="nm">${esc(p.name)}</b><br><span class="tag">${p.available?esc(p.category):'Habis'}</span></div><img src="${esc(p.image)}" alt=""><b class="pr">${rp(p.price)}</b><button class="dark bag" data-a="add" data-id="${p.id}" aria-label="Tambah">🛒</button></article>`;
 const TONE={Makanan:'#df8238',Minuman:'#4f86cc',Snack:'#8a67d4',Sembako:'#5e9e44',Perawatan:'#bd66c2','Rumah Tangga':'#e96a4c',Lainnya:'#e0575c'};
 let opened;
-const wallet=l=>`<div class="stack">${l.map(p=>`<article class="${opened==p.id?'open':''}" style="--c:${TONE[p.category]||'#e0575c'}" data-a="pick" data-id="${p.id}"><div class="top"><span class="ic">${ICON[p.category]||'🛍'}</span><div class="grow"><b>${esc(p.name)}</b><br><small>${rp(p.price)} · ${p.available?'Tersedia':'Habis'}</small></div><i>•••</i></div><div class="body"><img src="${esc(p.image)}" alt=""><div class="row"><button data-a="open" data-id="${p.id}">Lihat detail</button><button class="dark" data-a="add" data-id="${p.id}">+ Keranjang</button></div></div></article>`).join('')}</div>`;
+const wallet=l=>`<div class="stack">${l.map(p=>`<article class="${opened==p.id?'open':''}" style="--c:${esc(p.color)}" data-a="pick" data-id="${p.id}"><div class="top"><span class="ic">${ICON[p.category]||'🛍'}</span><div class="grow"><b>${esc(p.name)}</b><br><small>${rp(p.price)} · ${p.available?'Tersedia':'Habis'}</small></div><i>•••</i></div><div class="body"><img src="${esc(p.image)}" alt=""><div class="row"><button data-a="open" data-id="${p.id}">Lihat detail</button><button class="dark" data-a="add" data-id="${p.id}">+ Keranjang</button></div></div></article>`).join('')}</div>`;
 const items=()=>Object.entries(cart).map(([id,n])=>({p:products.find(p=>p.id==id),n})).filter(i=>i.p);
 function add(id,n){const p=products.find(p=>p.id==id);cart[id]=p.available?Math.max(0,(cart[id]||0)+n):0;if(!cart[id])delete cart[id];localStorage.cart=JSON.stringify(cart)}
 function render(){
@@ -99,6 +99,7 @@ async function orders(){
 let shot;
 document.onclick=async e=>{
   const el=e.target.closest('[data-a]');if(!el)return;const{a,id}=el.dataset;
+  if(a=='update')return checkUpdate(el);
   if(a=='start')return $('#sheet').innerHTML=`<div class="overlay"><div class="pop"><h2>Masuk dulu, yuk</h2><button class="dark full big" data-a="login">Lanjut dengan Google</button></div></div>`;
   if(a=='login')$('#sheet').innerHTML='';
   if(a=='login')return db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});
@@ -124,14 +125,14 @@ document.onchange=async e=>{const t=e.target;
   if(t.dataset.avail){check(await db.from('products').update({available:t.checked}).eq('id',t.dataset.avail));await refresh()}
   if(t.dataset.proof){const img=(await shrink(t.files[0],900)).toDataURL('image/jpeg',.8);check(await db.rpc('upload_proof',{oid:+t.dataset.proof,img}));render()}
   if(t.dataset.order)check(await db.from('orders').update({status:t.value}).eq('id',t.dataset.order));
-  if(t.name=='photo'&&t.form.id=='np'){shot=null;$('#prev').textContent='AI sedang merapikan foto (pertama kali agak lama)…';
-    try{shot=await studio(t.files[0]);$('#prev').innerHTML=`<img class="qris" src="${shot.url||URL.createObjectURL(shot.blob)}" alt="Hasil foto">`}catch{$('#prev').textContent='Gagal memproses. Cek internet, lalu foto ulang.'}}
+  if(t.name=='photo'&&t.form.id=='np'){shot=null;const go=t.form.querySelector('button'),ld=loader($('#prev'));go.disabled=true;
+    try{const r=await studio(t.files[0],ld.set);await ld.done();shot=r;go.disabled=false;$('#prev').innerHTML=`<img class="qris" src="${shot.url||URL.createObjectURL(shot.blob)}" alt="Hasil foto">`}catch{ld.stop();$('#prev').textContent='Gagal memproses. Cek internet, lalu foto ulang.'}}
 };
 document.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),b=f.querySelector('button');b.disabled=true;
   try{
     if(f.id=='pf'){v.photo=(await shrink(v.photo,200)).toDataURL('image/jpeg',.8);check(await db.from('profiles').insert({...v,id:user.id}));$('#sheet').innerHTML='';await init()}
     if(f.id=='co'){const id=check(await db.rpc('place_order',{cart,p_method:v.method,p_pay:v.pay}));cart={};localStorage.cart='{}';view='account';alert(`Pesanan #${id} dibuat`);await refresh()}
-    if(f.id=='np'){if(!shot)return alert('Tunggu foto selesai diproses');const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
+    if(f.id=='np'){if(!shot)return;const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
       check(await db.storage.from('products').upload(path,shot.blob));delete v.photo;
       check(await db.from('products').insert({...v,color:shot.color,image:db.storage.from('products').getPublicUrl(path).data.publicUrl}));shot=null;await refresh()}
   }finally{b.disabled=false}
@@ -140,8 +141,29 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.1.5';
+const VERSI='v.1.6';
 document.addEventListener('click',e=>{
-  if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><p><small>Developed by Eson Studio</small></p></div></div>`);
+  if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
 });
+function loader(box){
+  box.innerHTML='<div class="ld"><div class="orb"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/></svg><b>0%</b></div><small>AI sedang merapikan foto…</small></div>';
+  let p=0;const orb=box.querySelector('.orb'),b=orb.querySelector('b'),set=v=>{p=Math.max(p,Math.min(99,Math.round(v)));b.textContent=p+'%'};
+  const id=setInterval(()=>set(p+(p<95?1:0)),900),stop=()=>clearInterval(id);
+  return{set,stop,done:()=>{stop();orb.classList.add('ok');b.textContent='✓';return new Promise(r=>setTimeout(r,900))}};
+}
+async function checkUpdate(el){
+  el.textContent='Mengecek…';
+  try{const t=await(await fetch('app.js',{cache:'no-store'})).text(),v=t.match(/const VERSI='(v[\d.]+)'/)[1];
+    if(v==VERSI){el.textContent='Sudah versi terbaru ✓';return}
+    el.textContent='Memperbarui ke '+v+'…';
+    for(const k of await caches.keys())await caches.delete(k);
+    for(const r of await navigator.serviceWorker.getRegistrations())await r.update();
+    location.reload();
+  }catch{el.textContent='Gagal cek, periksa internet'}
+}
+function fixView(){
+  const m=document.querySelector('meta[name=viewport]');m.content=m.content;
+  setTimeout(()=>{try{if(matchMedia('(display-mode: standalone)').matches&&innerWidth>screen.width*1.3&&!sessionStorage.fx){sessionStorage.fx=1;location.reload()}}catch{}},350);
+}
+addEventListener('pageshow',fixView);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixView()});
