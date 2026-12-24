@@ -34,3 +34,12 @@ create function upload_proof(oid bigint,img text) returns void language plpgsql 
  if img !~ '^data:image/(jpeg|png);base64,' or length(img)>2000000 then raise exception 'File tidak valid';end if;
  update orders set proof=img,status='menunggu persetujuan' where id=oid and user_id=auth.uid() and status='menunggu bukti' and due>now();
  if not found then raise exception 'Pesanan tidak bisa diupload';end if;end$$;
+-- Izin akses Data API (RLS di atas tetap membatasi baris yang boleh dibuka)
+grant usage on schema public to anon,authenticated;
+grant select on products,settings to anon,authenticated;
+grant insert,update,delete on products to authenticated;
+grant update on settings to authenticated;
+grant select,insert on profiles to authenticated;
+grant select,update on orders to authenticated;
+grant execute on function is_admin() to anon,authenticated;
+grant execute on function place_order(jsonb,text,text),expire_orders(),upload_proof(bigint,text) to authenticated;

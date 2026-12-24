@@ -1,7 +1,9 @@
 # Cara pasang Bobo Online Store
-1. **Supabase**: buat project, buka SQL Editor, jalankan isi `schema.sql`.
-2. **Login Google**: di Google Cloud Console buat OAuth Client ID (Web). Redirect URI = Callback URL di Supabase > Authentication > Providers > Google. Tempel Client ID & Secret di sana.
-3. Isi `config.js` dengan URL dan anon key.
+1. **Supabase** (project sudah ada): buka SQL Editor, tempel seluruh isi `schema.sql`, lalu Run. Jalankan sekali saja.
+2. **Login Google**: di Google Cloud Console buat OAuth Client ID (Web application). Authorized redirect URI:
+   `https://jylpcddhszwputrazdjx.supabase.co/auth/v1/callback`
+   Lalu tempel Client ID dan Client Secret di Supabase > Authentication > Providers > Google.
+3. `config.js` sudah terisi.
 4. Upload semua file ke repo **GitHub**.
 5. **Cloudflare Pages**: hubungkan repo (tanpa build command, output `/`).
 6. Supabase > Authentication > URL Configuration: isi Site URL dengan alamat Cloudflare.

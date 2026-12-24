@@ -1,2 +1,2 @@
-// Isi dari Supabase > Project Settings > API (anon key memang aman dipublikasikan)
-const SUPABASE_URL='https://ISI-PROJECT.supabase.co', SUPABASE_KEY='ISI-ANON-KEY';
+// URL dan Publishable key (aman dipublikasikan). JANGAN taruh Secret key di sini.
+const SUPABASE_URL='https://jylpcddhszwputrazdjx.supabase.co', SUPABASE_KEY='sb_publishable_uz3M7ofPnrsmqh7VZK39eA_nkg4bnBs';
