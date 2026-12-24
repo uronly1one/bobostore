@@ -1,0 +1,147 @@
+const LOGO='<svg class="logo" viewBox="0 0 48 48" aria-label="Logo Bobo"><path d="M16 17v-3a8 8 0 0116 0v3" fill="none" stroke="#1d1c20" stroke-width="3.5"/><rect x="5" y="15" width="38" height="30" rx="13" fill="#b18cf5"/><circle cx="18" cy="28" r="2.8"/><circle cx="30" cy="28" r="2.8"/><path d="M18 35q6 5 12 0" fill="none" stroke="#1d1c20" stroke-width="2.8" stroke-linecap="round"/></svg>';
+const TABS=[['home','⌂','Home'],['explore','◎','Explore'],['cart','🛒','Cart'],['fav','♡','Favorite'],['account','☺','Akun']];
+document.body.insertAdjacentHTML('beforeend',`<nav hidden><i></i>${TABS.map(([v,i,l])=>`<button data-a="nav" data-id="${v}"><span>${i}</span>${l}</button>`).join('')}</nav><div class="splash">${LOGO}<b>Bobo Online Store</b></div>`);
+let last;
+function drawNav(){const n=document.querySelector('nav'),x=TABS.findIndex(t=>t[0]==view);n.hidden=false;n.querySelector('i').style.cssText=`translate:${Math.max(x,0)*100}% 0;opacity:${x<0?0:1}`;n.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==x));
+  const m=document.querySelector('#app');if(last!=view){last=view;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0)}}
+const header=()=>{const h=new Date().getHours(),s=h<11?'pagi':h<15?'siang':h<18?'sore':'malam';return`<header>${LOGO}<div class="grow"><b>Bobo Online Store</b><br><small>Selamat ${s}, ${esc(me.name.split(' ')[0])}</small></div><img class="avatar" src="${esc(me.photo)}" alt="Akun" data-a="nav" data-id="account"></header>`};
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a=add],[data-a=addq]');if(!b)return;const img=b.closest('.card,.hero-card,.panel .row,.stack article')?.querySelector('img');if(!img)return;
+  const r=img.getBoundingClientRect(),c=img.cloneNode();c.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;object-fit:contain;z-index:25;pointer-events:none`;document.body.append(c);
+  c.animate([{},{transform:`translate(${innerWidth/2-r.left-r.width/2}px,${innerHeight-100-r.top-r.height/2}px) scale(.15) rotate(30deg)`,opacity:.4}],{duration:650,easing:'cubic-bezier(.5,-.3,.7,1)'}).onfinish=()=>c.remove()},true);
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),$=s=>document.querySelector(s);
+const rp=n=>'Rp'+Number(n).toLocaleString('id-ID');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
+let user,me,admin,products=[],delivery=false,view='home',cat='Semua',q='',cart=load('cart',{}),fav=load('fav',[]),cur,qty=1;
+const CATS=['Makanan','Minuman','Snack','Sembako','Perawatan','Rumah Tangga','Lainnya'];
+const check=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
+async function init(){
+  user=(await db.auth.getSession()).data.session?.user;
+  if(!user){document.body.className='intro';$('#app').innerHTML=`<div class="brand">${LOGO}<b>Bobo Online Store</b></div><div class="stage">${[['Keripik Kentang','Rp12.000','#e3d0fb','🍟'],['Air Mineral','Rp4.000','#bcd6ff','💧']].map(([n,p,c,i],x)=>`<div class="float f${x}"><div style="background:${c}"><b>${n}</b><span>${i}</span></div><small>${p}</small><em>Add To Cart</em></div>`).join('')}<i class="bub b0">🛒</i><i class="bub b1">♥</i></div>
+  <h1>Your Favorite<br>Needs, <span class="thin">Anytime</span></h1><p><small>Belanja dari rumah di Bobo Online Store.</small></p><button class="dark full big" data-a="start">Get Start</button>`;return}
+  me=check(await db.from('profiles').select().eq('id',user.id).maybeSingle());
+  if(!me)return profileForm();
+  admin=check(await db.rpc('is_admin'));await refresh();
+}
+async function refresh(){
+  products=check(await db.from('products').select().eq('active',true).order('created_at',{ascending:false}));
+  delivery=check(await db.from('settings').select().single()).delivery;render();
+}
+function profileForm(){
+  $('#sheet').innerHTML=`<div class="overlay"><form class="pop" id="pf">${LOGO}<h2>Kenalan dulu, yuk</h2>
+  <input name="name" placeholder="Nama sesuai KTP" required>
+  <textarea name="ktp_address" placeholder="Alamat sesuai KTP" required></textarea>
+  <textarea name="ship_address" placeholder="Alamat pengiriman" required></textarea>
+  <input name="wa" type="tel" placeholder="No. WhatsApp (08…)" pattern="(\\+?62|0)8[0-9]{7,12}" required>
+  <label class="upload">📷 <span>Pilih foto profil</span><input name="photo" type="file" accept="image/*" required></label>
+  <small>Data dipakai hanya untuk memproses pesananmu.</small><button class="dark full">Simpan</button></form></div>`;
+}
+async function shrink(file,size){
+  const b=await createImageBitmap(file),s=Math.min(1,size/Math.max(b.width,b.height)),c=document.createElement('canvas');
+  c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c;
+}
+async function studio(file){
+  const {removeBackground}=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  const small=await new Promise(r=>shrink(file,1000).then(c=>c.toBlob(r,'image/png')));
+  const img=await createImageBitmap(await removeBackground(small));
+  const t=document.createElement('canvas');t.width=t.height=64;const tx=t.getContext('2d');tx.drawImage(img,0,0,64,64);
+  const d=tx.getImageData(0,0,64,64).data;let x=0,y=0;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;const [r,g,b]=[d[i],d[i+1],d[i+2]],mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;if(c<30)continue;
+    const h=(mx==r?(g-b)/c:mx==g?(b-r)/c+2:(r-g)/c+4)*Math.PI/3;x+=Math.cos(h)*c;y+=Math.sin(h)*c}
+  const hue=x||y?(Math.atan2(y,x)*180/Math.PI+360)%360:265,color=`hsl(${hue} 75% 85%)`;
+  const c=document.createElement('canvas');c.width=c.height=800;const k=c.getContext('2d');
+  k.fillStyle=color;k.fillRect(0,0,800,800);const s=Math.min(700/img.width,700/img.height),w=img.width*s,h=img.height*s;
+  k.shadowColor='#0004';k.shadowBlur=30;k.shadowOffsetY=18;k.drawImage(img,(800-w)/2,(800-h)/2,w,h);
+  return{color,blob:await new Promise(r=>c.toBlob(r,'image/webp',.85))};
+}
+const ICON={Semua:'✦',Makanan:'🍜',Minuman:'🥤',Snack:'🍿',Sembako:'🌾',Perawatan:'🧴','Rumah Tangga':'🧹',Lainnya:'🛍'};
+const card=p=>`<article class="card" style="background:${esc(p.color)}" data-a="open" data-id="${p.id}"><div><b class="nm">${esc(p.name)}</b><br><span class="tag">${p.available?esc(p.category):'Habis'}</span></div><img src="${esc(p.image)}" alt=""><b class="pr">${rp(p.price)}</b><button class="dark bag" data-a="add" data-id="${p.id}" aria-label="Tambah">🛒</button></article>`;
+const TONE={Makanan:'#df8238',Minuman:'#4f86cc',Snack:'#8a67d4',Sembako:'#5e9e44',Perawatan:'#bd66c2','Rumah Tangga':'#e96a4c',Lainnya:'#e0575c'};
+let opened;
+const wallet=l=>`<div class="stack">${l.map(p=>`<article class="${opened==p.id?'open':''}" style="--c:${TONE[p.category]||'#e0575c'}" data-a="pick" data-id="${p.id}"><div class="top"><span class="ic">${ICON[p.category]||'🛍'}</span><div class="grow"><b>${esc(p.name)}</b><br><small>${rp(p.price)} · ${p.available?'Tersedia':'Habis'}</small></div><i>•••</i></div><div class="body"><img src="${esc(p.image)}" alt=""><div class="row"><button data-a="open" data-id="${p.id}">Lihat detail</button><button class="dark" data-a="add" data-id="${p.id}">+ Keranjang</button></div></div></article>`).join('')}</div>`;
+const items=()=>Object.entries(cart).map(([id,n])=>({p:products.find(p=>p.id==id),n})).filter(i=>i.p);
+function add(id,n){const p=products.find(p=>p.id==id);cart[id]=p.available?Math.max(0,(cart[id]||0)+n):0;if(!cart[id])delete cart[id];localStorage.cart=JSON.stringify(cart)}
+function render(){
+  document.body.className='';const list=products.filter(p=>(cat=='Semua'||p.category==cat)&&p.name.toLowerCase().includes(q));
+  const pills=`<div class="pills">${['Semua',...CATS].map(c=>`<button class="${c==cat?'dark':''}" data-a="cat" data-id="${c}">${ICON[c]}<small>${c}</small></button>`).join('')}</div>`;
+  const grid=l=>`<div class="grid">${l.map(card).join('')||'<p>Belum ada produk di sini.</p>'}</div>`;
+  let h='';
+  if(view=='home')h=`<div class="row"><h1 class="thin">Order From The<br>Best Of <b>${cat=='Semua'?'Bobo':cat}</b></h1></div>${pills}<h2>${cat} <b>Collections</b></h2><div class="swipe">${list.slice(0,6).map(card).join('')}</div>
+    <h2>Discover</h2><div class="tiles"><button data-a="nav" data-id="explore" style="background:#f2a93b">Paling<br>Favorit</button><button data-a="nav" data-id="explore" style="background:#35b4f0">Produk<br>Terbaru</button></div><h2>Rekomendasi Untukmu</h2>${wallet(list)}`;
+  if(view=='explore')h=`<h1 class="thin"><b>${cat=='Semua'?'Explore':cat}</b><br>Collections</h1><input id="q" type="search" placeholder="Search here" value="${esc(q)}">${pills}<p><small>${list.length} items</small></p>${grid(list)}`;
+  if(view=='fav')h=`<h1>Favorit</h1><br>${grid(products.filter(p=>fav.includes(p.id)))}`;
+  if(view=='detail')h=`<div class="detail"><div class="row"><button data-a="nav" data-id="home">‹</button><small>${esc(cur.name)}</small><button data-a="fav">${fav.includes(cur.id)?'♥':'♡'}</button></div><div class="amount">${rp(cur.price)}<br><small>${cur.available?'Tersedia':'Habis'}</small></div>
+    <div class="hero-card" style="background:${esc(cur.color)}"><img src="${esc(cur.image)}" alt=""><div class="row step"><button data-a="qty" data-id="-1">−</button><h1>${qty}</h1><button data-a="qty" data-id="1">+</button></div><button class="dark full big" data-a="addq">Add To Cart, ${rp(cur.price*qty)}</button></div></div>`;
+  if(view=='cart'){const it=items();h=`<div class="row"><h1>Cart</h1><span class="count">${it.length}</span></div><div class="panel">${it.map(({p,n})=>`<div class="row"><img class="dot" src="${esc(p.image)}" alt=""><span class="grow">${esc(p.name)}<br><button class="mini" data-a="less" data-id="${p.id}">−</button> ${n} <button class="mini" data-a="add" data-id="${p.id}">+</button></span><span class="price">${rp(p.price*n)}</span></div>`).join('')||'Keranjang masih kosong.'}<div class="total"><small>Total Amount</small><br>${rp(it.reduce((s,i)=>s+i.p.price*i.n,0))}</div></div>
+    ${it.length?`<form id="co"><select name="method"><option value="pickup">Ambil di toko / Store pickup</option>${delivery?'<option value="delivery">Diantar / Delivery</option>':''}</select>${delivery?'':'<small>Delivery belum tersedia / not available.</small>'}
+    <select name="pay" id="pay"><option value="cod">COD (bayar saat terima)</option><option value="qris">QRIS</option></select><div id="qr" hidden><img class="qris" src="qris.png" alt="QRIS ESON SPACE"><small>Atas nama ESON SPACE. Setelah pesanan dibuat, upload bukti bayar di halaman Akun (batas 24 jam).</small></div><button class="full big pay">Make Payment <span>→</span></button></form>`:''}`}
+  if(view=='account')h=`<h1>Akun</h1><p>${esc(me.name)}<br>${esc(me.wa)}<br>${esc(me.ship_address)}</p><div id="orders"></div>${admin?'<button class="dark full" data-a="nav" data-id="admin">Kelola toko</button>':''}<button class="full" data-a="logout">Keluar</button>`;
+  if(view=='admin')h=`<h1>Kelola toko</h1><label class="row"><span>Delivery tersedia</span><input style="width:24px" type="checkbox" id="dv" ${delivery?'checked':''}></label>
+    <h2>Tambah produk</h2><form id="np"><label class="upload">📸 <span>Foto produk</span><input name="photo" type="file" accept="image/*" capture="environment" required></label><small>Taruh produk di meja, tanpa dipegang.</small><div id="prev"></div><input name="name" placeholder="Nama produk" required><input name="price" type="number" min="0" placeholder="Harga (Rp)" required><select name="category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button class="dark full">Tayangkan</button></form>
+    <h2>Ketersediaan</h2>${products.map(p=>`<div class="row"><span>${esc(p.name)}</span><label class="sw"><input type="checkbox" data-avail="${p.id}" ${p.available?'checked':''}>Tersedia</label><button data-a="hide" data-id="${p.id}">Sembunyikan</button></div>`).join('')}<div id="orders"></div>`;
+  const n=items().reduce((s,i)=>s+i.n,0);
+  $('#app').innerHTML=header()+h+(n&&['home','explore','fav'].includes(view)?`<button class="dark cartbar row" data-a="nav" data-id="cart"><i class="count">${n}</i><span class="grow">Cart<br><small>${n} item</small></span><span>${items().slice(0,4).map(i=>`<img src="${esc(i.p.image)}" alt="">`).join('')}</span></button>`:'');drawNav();
+  if(view=='detail'||view=='cart')$('.cartbar')?.remove();
+  if(view=='account'||view=='admin')orders();
+}
+async function orders(){
+  const adm=view=='admin';await db.rpc('expire_orders');
+  let r=db.from('orders').select('*,profiles(name,wa,ship_address)').order('created_at',{ascending:false}).limit(50);if(!adm)r=r.eq('user_id',user.id);
+  const data=check(await r),el=$('#orders');if(!el)return;
+  const info=o=>`<b>#${o.id} ${rp(o.total)}</b> <span class="st">${o.status}</span><br>${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(', ')}<br><small>${o.method=='pickup'?'Ambil di toko':'Delivery'}, ${o.pay.toUpperCase()}</small>`;
+  const who=o=>`<br>${esc(o.profiles.name)}, ${esc(o.profiles.wa)}<br>${esc(o.profiles.ship_address)}`;
+  if(!adm){el.innerHTML=data.map(o=>`<div class="order">${info(o)}${o.status=='menunggu bukti'?`${o.note?`<p class="warn">Ditolak: ${esc(o.note)}</p>`:''}<img class="qris" src="qris.png" alt="QRIS ESON SPACE"><label class="upload">🧾 <span>Upload bukti bayar (JPG/PNG)</span><input type="file" accept="image/jpeg,image/png" data-proof="${o.id}"></label><small>Batas: ${new Date(o.due).toLocaleString('id-ID')}</small>`:''}</div>`).join('')||'<p>Belum ada pesanan.</p>';return}
+  const wait=data.filter(o=>o.status=='menunggu persetujuan');
+  el.innerHTML=`<h2>Menunggu persetujuan (${wait.length})</h2><p class="warn">Cek dulu uang masuk di GoPay Merchant sebelum menyetujui.</p>${wait.map(o=>`<div class="order">${info(o)}${who(o)}<img class="qris" src="${esc(o.proof)}" alt="Bukti bayar"><input id="why${o.id}" placeholder="Alasan jika ditolak"><div class="row"><button data-a="no" data-id="${o.id}">Tolak</button><button class="dark" data-a="ok" data-id="${o.id}">Setujui</button></div></div>`).join('')}
+  <h2>Semua pesanan</h2>${data.map(o=>`<div class="order">${info(o)}${who(o)}<select data-order="${o.id}">${[...new Set([o.status,...(o.status.startsWith('menunggu')?[]:['disiapkan','selesai']),'batal'])].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')}`;
+}
+let shot;
+document.onclick=async e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;const{a,id}=el.dataset;
+  if(a=='start')return $('#sheet').innerHTML=`<div class="overlay"><div class="pop"><h2>Masuk dulu, yuk</h2><button class="dark full big" data-a="login">Lanjut dengan Google</button></div></div>`;
+  if(a=='login')$('#sheet').innerHTML='';
+  if(a=='login')return db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});
+  if(a=='logout'){await db.auth.signOut();localStorage.clear();return location.reload()}
+  if(a=='nav'){view=id;if(id=='home')await refresh()}
+  if(a=='cat')cat=id;
+  if(a=='pick'){opened=opened==id?null:id;document.querySelectorAll('.stack article').forEach(x=>x.classList.toggle('open',x.dataset.id==opened));if(opened)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),420);return}
+  if(a=='open'){cur=products.find(p=>p.id==id);qty=1;view='detail';if(document.startViewTransition){el.style.viewTransitionName='hero';document.startViewTransition(()=>{el.style.viewTransitionName='';render();scrollTo(0,0)});return}}
+  if(a=='qty')qty=Math.max(1,qty+ +id);
+  if(a=='add')add(id,1);if(a=='less')add(id,-1);
+  if(a=='addq'){add(cur.id,qty);view='home'}
+  if(a=='fav'){fav=fav.includes(cur.id)?fav.filter(i=>i!=cur.id):[...fav,cur.id];localStorage.fav=JSON.stringify(fav)}
+  if(a=='ok')check(await db.from('orders').update({status:'dibayar',note:null}).eq('id',id));
+  if(a=='no')check(await db.from('orders').update({status:'menunggu bukti',proof:null,note:$('#why'+id).value||'Bukti tidak sesuai',due:new Date(Date.now()+864e5).toISOString()}).eq('id',id));
+  if(a=='hide'){check(await db.from('products').update({active:false}).eq('id',id));return refresh()}
+  render();
+};
+document.oninput=e=>{if(e.target.id=='q'){q=e.target.value.toLowerCase();render();const i=$('#q');i.focus()}};
+document.onchange=async e=>{const t=e.target;
+  if(t.closest('.upload'))t.previousElementSibling.textContent='Foto terpilih ✓';
+  if(t.id=='pay')$('#qr').hidden=t.value!='qris';
+  if(t.id=='dv'){check(await db.from('settings').update({delivery:t.checked}).eq('id',1));delivery=t.checked}
+  if(t.dataset.avail){check(await db.from('products').update({available:t.checked}).eq('id',t.dataset.avail));await refresh()}
+  if(t.dataset.proof){const img=(await shrink(t.files[0],900)).toDataURL('image/jpeg',.8);check(await db.rpc('upload_proof',{oid:+t.dataset.proof,img}));render()}
+  if(t.dataset.order)check(await db.from('orders').update({status:t.value}).eq('id',t.dataset.order));
+  if(t.name=='photo'&&t.form.id=='np'){shot=null;$('#prev').textContent='AI sedang merapikan foto (pertama kali agak lama)…';
+    try{shot=await studio(t.files[0]);$('#prev').innerHTML=`<img class="qris" src="${shot.url||URL.createObjectURL(shot.blob)}" alt="Hasil foto">`}catch{$('#prev').textContent='Gagal memproses. Cek internet, lalu foto ulang.'}}
+};
+document.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),b=f.querySelector('button');b.disabled=true;
+  try{
+    if(f.id=='pf'){v.photo=(await shrink(v.photo,200)).toDataURL('image/jpeg',.8);check(await db.from('profiles').insert({...v,id:user.id}));$('#sheet').innerHTML='';await init()}
+    if(f.id=='co'){const id=check(await db.rpc('place_order',{cart,p_method:v.method,p_pay:v.pay}));cart={};localStorage.cart='{}';view='account';alert(`Pesanan #${id} dibuat`);await refresh()}
+    if(f.id=='np'){if(!shot)return alert('Tunggu foto selesai diproses');const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
+      check(await db.storage.from('products').upload(path,shot.blob));delete v.photo;
+      check(await db.from('products').insert({...v,color:shot.color,image:db.storage.from('products').getPublicUrl(path).data.publicUrl}));shot=null;await refresh()}
+  }finally{b.disabled=false}
+};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+init();
+let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
+document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
+const VERSI='v.1.1',REVISI=['Tumpukan kartu Rekomendasi Untukmu','Nama kategori di bawah ikon','Saklar Tersedia/Habis menggantikan stok','Upload bukti QRIS dan persetujuan admin','Batal otomatis bila 24 jam tanpa bukti','Info aplikasi lewat logo'];
+document.addEventListener('click',e=>{
+  if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><ul>${REVISI.map(r=>`<li>${r}</li>`).join('')}</ul><p><small>Developed by Eson Studio</small></p></div></div>`);
+  else if(e.target.id=='info')e.target.remove();
+});
