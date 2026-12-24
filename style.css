@@ -75,3 +75,6 @@ nav i{position:absolute;top:6px;left:8px;width:calc((100% - 16px)/5);height:52px
 .order{background:#fff;border-radius:20px;padding:14px;margin:10px 0}.st{float:right;font-size:12px;background:#ece2fd;border-radius:99px;padding:3px 10px}.warn{color:#b3261e;font-size:13px;margin:6px 0}
 .sw{display:flex;align-items:center;gap:6px;margin-left:auto}.sw input{appearance:none;width:46px;height:28px;margin:0;padding:0;border-radius:99px;background:#ccc;position:relative}.sw input:checked{background:#34c759}.sw input:before{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.25s}.sw input:checked:before{left:21px}
 #info{text-align:center}#info ul{text-align:left;margin:14px 0;padding-left:20px;line-height:1.6;font-size:14px}header .logo,.brand{cursor:pointer}
+.pills,.swipe{scrollbar-width:none}.pills::-webkit-scrollbar,.swipe::-webkit-scrollbar{display:none}
+nav button{outline:none}nav button:focus-visible:not(.on){color:#1d1c20}
+.log{text-align:left;font-size:14px;margin:14px 0}.log b{color:#2c2763}#info .log ul{margin:4px 0 10px}

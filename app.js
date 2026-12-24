@@ -68,7 +68,7 @@ function render(){
   const grid=l=>`<div class="grid">${l.map(card).join('')||'<p>Belum ada produk di sini.</p>'}</div>`;
   let h='';
   if(view=='home')h=`<div class="row"><h1 class="thin">Order From The<br>Best Of <b>${cat=='Semua'?'Bobo':cat}</b></h1></div>${pills}<h2>${cat} <b>Collections</b></h2><div class="swipe">${list.slice(0,6).map(card).join('')}</div>
-    <h2>Discover</h2><div class="tiles"><button data-a="nav" data-id="explore" style="background:#f2a93b">Paling<br>Favorit</button><button data-a="nav" data-id="explore" style="background:#35b4f0">Produk<br>Terbaru</button></div><h2>Rekomendasi Untukmu</h2>${wallet(list)}`;
+    <h2>Discover</h2><div class="tiles"><button data-a="nav" data-id="explore" style="background:#f2a93b">Paling<br>Favorit</button><button data-a="nav" data-id="explore" style="background:#35b4f0">Produk<br>Terbaru</button></div>${list.length?'<h2>Rekomendasi Untukmu</h2>'+wallet(list):''}`;
   if(view=='explore')h=`<h1 class="thin"><b>${cat=='Semua'?'Explore':cat}</b><br>Collections</h1><input id="q" type="search" placeholder="Search here" value="${esc(q)}">${pills}<p><small>${list.length} items</small></p>${grid(list)}`;
   if(view=='fav')h=`<h1>Favorit</h1><br>${grid(products.filter(p=>fav.includes(p.id)))}`;
   if(view=='detail')h=`<div class="detail"><div class="row"><button data-a="nav" data-id="home">‹</button><small>${esc(cur.name)}</small><button data-a="fav">${fav.includes(cur.id)?'♥':'♡'}</button></div><div class="amount">${rp(cur.price)}<br><small>${cur.available?'Tersedia':'Habis'}</small></div>
@@ -140,8 +140,8 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.1.4',REVISI=['Halaman Kebijakan Privasi','Sambungan database Supabase','Ikon aplikasi memakai logo tas Bobo','Tumpukan kartu Rekomendasi Untukmu','Nama kategori di bawah ikon','Saklar Tersedia/Habis menggantikan stok','Upload bukti QRIS dan persetujuan admin','Batal otomatis bila 24 jam tanpa bukti','Info aplikasi lewat logo'];
+const VERSI='v.1.5';
 document.addEventListener('click',e=>{
-  if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><ul>${REVISI.map(r=>`<li>${r}</li>`).join('')}</ul><p><small>Developed by Eson Studio</small></p></div></div>`);
+  if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
 });
