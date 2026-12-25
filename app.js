@@ -1,10 +1,28 @@
+const salam=()=>{const h=new Date().getHours();return'Selamat '+(h<11?'pagi':h<15?'siang':h<18?'sore':'malam')};
+let theme='terang';const setTheme=t=>{theme=t;document.documentElement.dataset.theme=t;try{localStorage.theme=t}catch{}};
+try{setTheme(localStorage.theme||'terang')}catch{}
+const MOOD=[['BAD','#f4705e'],['NOT BAD','#eab540'],['GOOD','#bfdc5e']];
+function robot(){const d=document.createElement('div');d.className='robot';d.innerHTML=`<div class="r1"><i></i><i></i></div><div class="r2">${'<i></i>'.repeat(9)}</div><div class="r3"><i></i><i></i></div><b>LOADING</b>`;document.body.append(d);setTimeout(()=>d.remove(),3400)}
+function openRate(oid){
+  const d=document.createElement('div');d.className='rate';
+  d.innerHTML=`<button class="x">✕</button><p>Bagaimana pengalaman belanjamu?</p><div class="face"><i></i><i></i><u></u></div><h1></h1><input type="range" min="0" max="2" value="2"><div class="row"><small>Bad</small><small>Not bad</small><small>Good</small></div><textarea placeholder="Catatan" hidden></textarea><div class="row"><button class="n">Tambah catatan</button><button class="dark k">Kirim →</button></div>`;
+  document.body.append(d);const r=d.querySelector('input'),t=d.querySelector('textarea');
+  const set=()=>{d.dataset.m=r.value;d.style.background=MOOD[r.value][1];d.querySelector('h1').textContent=MOOD[r.value][0]};r.oninput=set;set();
+  d.querySelector('.x').onclick=()=>d.remove();d.querySelector('.n').onclick=()=>{t.hidden=false;t.focus()};
+  d.querySelector('.k').onclick=async()=>{check(await db.from('reviews').insert({order_id:oid,rating:+r.value+1,note:t.value}));d.remove();render()};
+}
+let py=null,pd=0;const sheet=document.createElement('div');sheet.className='blanket';sheet.innerHTML='<span>🤏</span>';document.body.append(sheet);
+const pull=h=>sheet.style.height=h+'px';
+addEventListener('touchstart',e=>{py=scrollY<=0&&me&&['home','explore','fav'].includes(view)&&!e.target.closest('.overlay,.rate')?e.touches[0].clientY:null;pd=0},{passive:true});
+addEventListener('touchmove',e=>{if(py==null)return;pd=Math.max(0,e.touches[0].clientY-py);sheet.style.transition='none';pull(Math.min(190,pd*.6))},{passive:true});
+addEventListener('touchend',async()=>{if(py==null)return;py=null;sheet.style.transition='height .5s cubic-bezier(.5,-.4,.3,1.3)';if(pd*.6>90){pull(170);try{await refresh()}catch{}setTimeout(()=>pull(0),500)}else pull(0)});
 const LOGO='<svg class="logo" viewBox="0 0 48 48" aria-label="Logo Bobo"><path d="M16 17v-3a8 8 0 0116 0v3" fill="none" stroke="#1d1c20" stroke-width="3.5"/><rect x="5" y="15" width="38" height="30" rx="13" fill="#b18cf5"/><circle cx="18" cy="28" r="2.8"/><circle cx="30" cy="28" r="2.8"/><path d="M18 35q6 5 12 0" fill="none" stroke="#1d1c20" stroke-width="2.8" stroke-linecap="round"/></svg>';
 const TABS=[['home','⌂','Home'],['explore','◎','Explore'],['cart','🛒','Cart'],['fav','♡','Favorite'],['account','☺','Akun']];
 document.body.insertAdjacentHTML('beforeend',`<nav hidden><i></i>${TABS.map(([v,i,l])=>`<button data-a="nav" data-id="${v}"><span>${i}</span>${l}</button>`).join('')}</nav><div class="splash">${LOGO}<b>Bobo Online Store</b></div>`);
 let last;
 function drawNav(){const n=document.querySelector('nav'),x=TABS.findIndex(t=>t[0]==view);n.hidden=false;n.querySelector('i').style.cssText=`translate:${Math.max(x,0)*100}% 0;opacity:${x<0?0:1}`;n.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==x));
   const m=document.querySelector('#app');if(last!=view){last=view;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0)}}
-const header=()=>{const h=new Date().getHours(),s=h<11?'pagi':h<15?'siang':h<18?'sore':'malam';return`<header>${LOGO}<div class="grow"><b>Bobo Online Store</b><br><small>Selamat ${s}, ${esc(me.name.split(' ')[0])}</small></div><img class="avatar" src="${esc(me.photo)}" alt="Akun" data-a="nav" data-id="account"></header>`};
+const header=()=>{const h=new Date().getHours(),s=h<11?'pagi':h<15?'siang':h<18?'sore':'malam';return`<header>${LOGO}<div class="grow"><b>Bobo Online Store</b><br><small>Belanja dari rumah</small></div><img class="avatar" src="${esc(me.photo)}" alt="Akun" data-a="nav" data-id="account"></header>`};
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a=add],[data-a=addq]');if(!b)return;const img=b.closest('.card,.hero-card,.panel .row,.stack article')?.querySelector('img');if(!img)return;
   const r=img.getBoundingClientRect(),c=img.cloneNode();c.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;object-fit:contain;z-index:25;pointer-events:none`;document.body.append(c);
@@ -20,6 +38,7 @@ async function init(){
   user=(await db.auth.getSession()).data.session?.user;
   if(!user){document.body.className='intro';$('#app').innerHTML=`<div class="brand">${LOGO}<b>Bobo Online Store</b></div><div class="stage">${[['Keripik Kentang','Rp12.000','#e3d0fb','🍟'],['Air Mineral','Rp4.000','#bcd6ff','💧']].map(([n,p,c,i],x)=>`<div class="float f${x}"><div style="background:${c}"><b>${n}</b><span>${i}</span></div><small>${p}</small><em>Add To Cart</em></div>`).join('')}<i class="bub b0">🛒</i><i class="bub b1">♥</i></div>
   <h1>Your Favorite<br>Needs, <span class="thin">Anytime</span></h1><p><small>Belanja dari rumah di Bobo Online Store.</small></p><button class="dark full big" data-a="start">Get Start</button><p style="text-align:center;margin-top:12px"><a class="priv" href="privasi.html"><small>Kebijakan Privasi</small></a></p>`;return}
+  if(sessionStorage.robot){delete sessionStorage.robot;robot()}
   me=check(await db.from('profiles').select().eq('id',user.id).maybeSingle());
   if(!me)return profileForm();
   admin=check(await db.rpc('is_admin'));await refresh();
@@ -67,7 +86,7 @@ function render(){
   const pills=`<div class="pills">${['Semua',...CATS].map(c=>`<button class="${c==cat?'dark':''}" data-a="cat" data-id="${c}">${ICON[c]}<small>${c}</small></button>`).join('')}</div>`;
   const grid=l=>`<div class="grid">${l.map(card).join('')||'<p>Belum ada produk di sini.</p>'}</div>`;
   let h='';
-  if(view=='home')h=`<div class="row"><h1 class="thin">Order From The<br>Best Of <b>${cat=='Semua'?'Bobo':cat}</b></h1></div>${pills}<h2>${cat} <b>Collections</b></h2><div class="swipe">${list.slice(0,6).map(card).join('')}</div>
+  if(view=='home')h=`<div class="row"><h1>${salam()},<br><span class="thin">${esc(me.name.split(' ')[0])} 👋</span></h1></div>${pills}<h2>${cat} <b>Collections</b></h2><div class="swipe">${list.slice(0,6).map(card).join('')}</div>
     <h2>Discover</h2><div class="tiles"><button data-a="nav" data-id="explore" style="background:#f2a93b">Paling<br>Favorit</button><button data-a="nav" data-id="explore" style="background:#35b4f0">Produk<br>Terbaru</button></div>${list.length?'<h2>Rekomendasi Untukmu</h2>'+wallet(list):''}`;
   if(view=='explore')h=`<h1 class="thin"><b>${cat=='Semua'?'Explore':cat}</b><br>Collections</h1><input id="q" type="search" placeholder="Search here" value="${esc(q)}">${pills}<p><small>${list.length} items</small></p>${grid(list)}`;
   if(view=='fav')h=`<h1>Favorit</h1><br>${grid(products.filter(p=>fav.includes(p.id)))}`;
@@ -76,7 +95,7 @@ function render(){
   if(view=='cart'){const it=items();h=`<div class="row"><h1>Cart</h1><span class="count">${it.length}</span></div><div class="panel">${it.map(({p,n})=>`<div class="row"><img class="dot" src="${esc(p.image)}" alt=""><span class="grow">${esc(p.name)}<br><button class="mini" data-a="less" data-id="${p.id}">−</button> ${n} <button class="mini" data-a="add" data-id="${p.id}">+</button></span><span class="price">${rp(p.price*n)}</span></div>`).join('')||'Keranjang masih kosong.'}<div class="total"><small>Total Amount</small><br>${rp(it.reduce((s,i)=>s+i.p.price*i.n,0))}</div></div>
     ${it.length?`<form id="co"><select name="method"><option value="pickup">Ambil di toko / Store pickup</option>${delivery?'<option value="delivery">Diantar / Delivery</option>':''}</select>${delivery?'':'<small>Delivery belum tersedia / not available.</small>'}
     <select name="pay" id="pay"><option value="cod">COD (bayar saat terima)</option><option value="qris">QRIS</option></select><div id="qr" hidden><img class="qris" src="qris.png" alt="QRIS ESON SPACE"><small>Atas nama ESON SPACE. Setelah pesanan dibuat, upload bukti bayar di halaman Akun (batas 24 jam).</small></div><button class="full big pay">Make Payment <span>→</span></button></form>`:''}`}
-  if(view=='account')h=`<h1>Akun</h1><p>${esc(me.name)}<br>${esc(me.wa)}<br>${esc(me.ship_address)}</p><div id="orders"></div>${admin?'<button class="dark full" data-a="nav" data-id="admin">Kelola toko</button>':''}<button class="full" data-a="logout">Keluar</button>`;
+  if(view=='account')h=`<h1>Akun</h1><p>${esc(me.name)}<br>${esc(me.wa)}<br>${esc(me.ship_address)}</p><h2>Tema</h2><div class="themes">${[['terang','Terang','#f7f5fa,#b18cf5'],['peach','Peach Steel','#fe8254,#3f5a62'],['glass','Glass','#e3202b,#12060a']].map(([k,n,c])=>`<button data-a="theme" data-id="${k}" class="${theme==k?'sel':''}"><i style="background:linear-gradient(135deg,${c})"></i>${n}${theme==k?' ✓':''}</button>`).join('')}</div><div id="orders"></div>${admin?'<button class="dark full" data-a="nav" data-id="admin">Kelola toko</button>':''}<button class="full" data-a="logout">Keluar</button>`;
   if(view=='admin')h=`<h1>Kelola toko</h1><label class="row"><span>Delivery tersedia</span><input style="width:24px" type="checkbox" id="dv" ${delivery?'checked':''}></label>
     <h2>Tambah produk</h2><form id="np"><label class="upload">📸 <span>Foto produk</span><input name="photo" type="file" accept="image/*" capture="environment" required></label><small>Taruh produk di meja, tanpa dipegang.</small><div id="prev"></div><input name="name" placeholder="Nama produk" required><input name="price" type="number" min="0" placeholder="Harga (Rp)" required><select name="category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button class="dark full">Tayangkan</button></form>
     <h2>Ketersediaan</h2>${products.map(p=>`<div class="row"><span>${esc(p.name)}</span><label class="sw"><input type="checkbox" data-avail="${p.id}" ${p.available?'checked':''}>Tersedia</label><button data-a="hide" data-id="${p.id}">Sembunyikan</button></div>`).join('')}<div id="orders"></div>`;
@@ -88,20 +107,22 @@ function render(){
 async function orders(){
   const adm=view=='admin';await db.rpc('expire_orders');
   let r=db.from('orders').select('*,profiles(name,wa,ship_address)').order('created_at',{ascending:false}).limit(50);if(!adm)r=r.eq('user_id',user.id);
-  const data=check(await r),el=$('#orders');if(!el)return;
+  const data=check(await r),rv=(await db.from('reviews').select()).data||[],el=$('#orders');if(!el)return;
   const info=o=>`<b>#${o.id} ${rp(o.total)}</b> <span class="st">${o.status}</span><br>${o.items.map(i=>`${i.qty}× ${esc(i.name)}`).join(', ')}<br><small>${o.method=='pickup'?'Ambil di toko':'Delivery'}, ${o.pay.toUpperCase()}</small>`;
   const who=o=>`<br>${esc(o.profiles.name)}, ${esc(o.profiles.wa)}<br>${esc(o.profiles.ship_address)}`;
-  if(!adm){el.innerHTML=data.map(o=>`<div class="order">${info(o)}${o.status=='menunggu bukti'?`${o.note?`<p class="warn">Ditolak: ${esc(o.note)}</p>`:''}<img class="qris" src="qris.png" alt="QRIS ESON SPACE"><label class="upload">🧾 <span>Upload bukti bayar (JPG/PNG)</span><input type="file" accept="image/jpeg,image/png" data-proof="${o.id}"></label><small>Batas: ${new Date(o.due).toLocaleString('id-ID')}</small>`:''}</div>`).join('')||'<p>Belum ada pesanan.</p>';return}
+  if(!adm){el.innerHTML=data.map(o=>`<div class="order">${info(o)}${o.status=='menunggu bukti'?`${o.note?`<p class="warn">Ditolak: ${esc(o.note)}</p>`:''}<img class="qris" src="qris.png" alt="QRIS ESON SPACE"><label class="upload">🧾 <span>Upload bukti bayar (JPG/PNG)</span><input type="file" accept="image/jpeg,image/png" data-proof="${o.id}"></label><small>Batas: ${new Date(o.due).toLocaleString('id-ID')}</small>`:''}${o.status=='selesai'&&!rv.some(x=>x.order_id==o.id)?`<button class="dark full" data-a="rate" data-id="${o.id}">Beri ulasan</button>`:''}</div>`).join('')||'<p>Belum ada pesanan.</p>';return}
   const wait=data.filter(o=>o.status=='menunggu persetujuan');
   el.innerHTML=`<h2>Menunggu persetujuan (${wait.length})</h2><p class="warn">Cek dulu uang masuk di GoPay Merchant sebelum menyetujui.</p>${wait.map(o=>`<div class="order">${info(o)}${who(o)}<img class="qris" src="${esc(o.proof)}" alt="Bukti bayar"><input id="why${o.id}" placeholder="Alasan jika ditolak"><div class="row"><button data-a="no" data-id="${o.id}">Tolak</button><button class="dark" data-a="ok" data-id="${o.id}">Setujui</button></div></div>`).join('')}
-  <h2>Semua pesanan</h2>${data.map(o=>`<div class="order">${info(o)}${who(o)}<select data-order="${o.id}">${[...new Set([o.status,...(o.status.startsWith('menunggu')?[]:['disiapkan','selesai']),'batal'])].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')}`;
+  <h2>Ulasan pelanggan</h2>${rv.map(x=>`<p class="order"><b>${MOOD[x.rating-1][0]}</b> · pesanan #${x.order_id}<br>${esc(x.note)}</p>`).join('')||'<p>Belum ada ulasan.</p>'}<h2>Semua pesanan</h2>${data.map(o=>`<div class="order">${info(o)}${who(o)}<select data-order="${o.id}">${[...new Set([o.status,...(o.status.startsWith('menunggu')?[]:['disiapkan','selesai']),'batal'])].map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')}`;
 }
 let shot;
 document.onclick=async e=>{
   const el=e.target.closest('[data-a]');if(!el)return;const{a,id}=el.dataset;
+  if(a=='rate')return openRate(+id);
+  if(a=='theme')setTheme(id);
   if(a=='update')return checkUpdate(el);
-  if(a=='start')return $('#sheet').innerHTML=`<div class="overlay"><div class="pop"><h2>Masuk dulu, yuk</h2><button class="dark full big" data-a="login">Lanjut dengan Google</button></div></div>`;
-  if(a=='login')$('#sheet').innerHTML='';
+  if(a=='start')return $('#sheet').innerHTML=`<div class="overlay"><div class="pop"><h2>Masuk dulu, yuk</h2><button class="dark full big" data-a="login"><img class="g" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">Lanjutkan dengan Google</button></div></div>`;
+  if(a=='login'){$('#sheet').innerHTML='';sessionStorage.robot=1}
   if(a=='login')return db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});
   if(a=='logout'){await db.auth.signOut();localStorage.clear();return location.reload()}
   if(a=='nav'){view=id;if(id=='home')await refresh()}
@@ -141,7 +162,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.1.6';
+const VERSI='v.1.7';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
