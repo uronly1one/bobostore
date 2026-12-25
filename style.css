@@ -120,3 +120,5 @@ nav button{z-index:1;height:52px}nav button span{transition:translate .35s}nav b
 .cord.show i{opacity:1}.cord.ready i{scale:1.2}.cord.lit i{background:#ffd84d;box-shadow:0 0 30px 14px #ffd84d99}
 nav i.none{background:var(--nav)}nav i.none svg,nav i.none b{display:none}
 #exit{z-index:29;text-align:center}.quit{background:none;color:#88848f;font-size:13px}
+.hits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.hits button{border-radius:16px;padding:6px}.hits img{width:100%;height:90px;object-fit:contain}.hits small{display:block;font-size:11px;line-height:1.2}.src{font-size:11px}
+.amount small.src{font-size:11px}

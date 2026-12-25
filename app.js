@@ -21,7 +21,7 @@ const LOGO='<svg class="logo" viewBox="0 0 48 48" aria-label="Logo Bobo"><path d
 const TABS=[['home','⌂','Home'],['explore','◎','Explore'],['cart','🛒','Cart'],['fav','♡','Favorite'],['account','☺','Akun']];
 document.body.insertAdjacentHTML('beforeend',`<nav hidden><i><svg viewBox="0 0 110 76" preserveAspectRatio="none"><path d="M0 0C20 0 18 8 23 19C29 34 40 41 55 41S81 34 87 19C92 8 90 0 110 0V76H0Z"/></svg><b></b></i>${TABS.map(([v,i,l])=>`<button data-a="nav" data-id="${v}"><span>${i}</span>${l}</button>`).join('')}</nav><div class="splash">${LOGO}<b>Bobo Online Store</b></div>`);
 let last;
-function drawNav(){const n=document.querySelector('nav'),x=TABS.findIndex(t=>t[0]==view);n.hidden=false;const i=n.querySelector('i');i.classList.toggle('none',x<0);if(x>=0)i.style.left=`calc(8px + (100% - 16px) * ${(x+.5)/5})`;n.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==x));
+function drawNav(){const n=document.querySelector('nav'),x=Math.max(0,TABS.findIndex(t=>t[0]==(view=='detail'?[...trail].reverse().find(v=>TABS.some(t=>t[0]==v))||'home':view=='admin'?'account':view)));n.hidden=false;const i=n.querySelector('i');i.classList.toggle('none',x<0);if(x>=0)i.style.left=`calc(8px + (100% - 16px) * ${(x+.5)/5})`;n.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==x));
   const m=document.querySelector('#app');if(last!=view){if(view=='home')trail=[];else if(last&&!backing)trail.push(last);last=view;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0)}}
 const header=()=>{const h=new Date().getHours(),s=h<11?'pagi':h<15?'siang':h<18?'sore':'malam';return`<header>${LOGO}<div class="grow"><b>Bobo Online Store</b><br><small>Belanja dari rumah</small></div><img class="avatar" src="${esc(me.photo)}" alt="Akun" data-a="nav" data-id="account"></header>`};
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
@@ -94,14 +94,14 @@ function render(){
     <h2>Discover</h2><div class="tiles"><button data-a="nav" data-id="explore" style="background:#f2a93b">Paling<br>Favorit</button><button data-a="nav" data-id="explore" style="background:#35b4f0">Produk<br>Terbaru</button></div>${list.length?'<h2>Rekomendasi Untukmu</h2>'+wallet(pick(list)):''}`;
   if(view=='explore')h=`<h1 class="thin"><b>${cat=='Semua'?'Explore':cat}</b><br>Collections</h1><input id="q" type="search" placeholder="Search here" value="${esc(q)}">${pills}<p><small>${list.length} items</small></p>${grid(list)}`;
   if(view=='fav')h=`<h1>Favorit</h1><br>${grid(products.filter(p=>fav.includes(p.id)))}`;
-  if(view=='detail')h=`<div class="detail"><div class="row"><button data-a="nav" data-id="home">‹</button><small>${esc(cur.name)}</small><button data-a="fav">${fav.includes(cur.id)?'♥':'♡'}</button></div><div class="amount">${rp(cur.price)}<br><small>${cur.available?'Tersedia':'Habis'}</small></div>
+  if(view=='detail')h=`<div class="detail"><div class="row"><button data-a="nav" data-id="home">‹</button><small>${esc(cur.name)}</small><button data-a="fav">${fav.includes(cur.id)?'♥':'♡'}</button></div><div class="amount">${rp(cur.price)}<br><small>${cur.available?'Tersedia':'Habis'}</small><br><small class="src">Sebagian foto produk: Open Food Facts (CC BY-SA)</small></div>
     <div class="hero-card" style="background:${esc(cur.color)}"><img src="${esc(cur.image)}" alt=""><div class="row step"><button data-a="qty" data-id="-1">−</button><h1>${qty}</h1><button data-a="qty" data-id="1">+</button></div><button class="dark full big" data-a="addq">Add To Cart, ${rp(cur.price*qty)}</button></div></div>`;
   if(view=='cart'){const it=items();h=`<div class="row"><h1>Cart</h1><span class="count">${it.length}</span></div><div class="panel">${it.map(({p,n})=>`<div class="row"><img class="dot" src="${esc(p.image)}" alt=""><span class="grow">${esc(p.name)}<br><button class="mini" data-a="less" data-id="${p.id}">−</button> ${n} <button class="mini" data-a="add" data-id="${p.id}">+</button></span><span class="price">${rp(p.price*n)}</span></div>`).join('')||'Keranjang masih kosong.'}<div class="total"><small>Total Amount</small><br>${rp(it.reduce((s,i)=>s+i.p.price*i.n,0))}</div></div>
     ${it.length?`<form id="co"><select name="method"><option value="pickup">Ambil di toko / Store pickup</option>${delivery?'<option value="delivery">Diantar / Delivery</option>':''}</select>${delivery?'':'<small>Delivery belum tersedia / not available.</small>'}
     <select name="pay" id="pay"><option value="cod">COD (bayar saat terima)</option><option value="qris">QRIS</option></select><div id="qr" hidden><img class="qris" src="qris.png" alt="QRIS ESON SPACE"><small>Atas nama ESON SPACE. Setelah pesanan dibuat, upload bukti bayar di halaman Akun (batas 24 jam).</small></div><button class="full big pay">Make Payment <span>→</span></button></form>`:''}`}
   if(view=='account')h=`<h1>Akun</h1><p>${esc(me.name)}<br>${esc(me.wa)}<br>${esc(me.ship_address)}</p><h2>Pesanan</h2><div id="orders"></div><h2>Tema</h2><div class="themes">${[['terang','Terang','#f7f5fa,#b18cf5'],['peach','Peach Steel','#fe8254,#3f5a62'],['glass','Glass','#e3202b,#12060a']].map(([k,n,c])=>`<button data-a="theme" data-id="${k}" class="${theme==k?'sel':''}"><i style="background:linear-gradient(135deg,${c})"></i>${n}${theme==k?' ✓':''}</button>`).join('')}</div>${admin?'<button class="dark full" data-a="nav" data-id="admin">Kelola toko</button>':''}<button class="full" data-a="logout">Keluar</button>`;
   if(view=='admin')h=`<h1>Kelola toko</h1><label class="row"><span>Delivery tersedia</span><input style="width:24px" type="checkbox" id="dv" ${delivery?'checked':''}></label>
-    <h2>Tambah produk</h2><form id="np"><label class="upload">📸 <span>Foto produk</span><input name="photo" type="file" accept="image/*" capture="environment" required></label><small>Taruh produk di meja, tanpa dipegang.</small><div id="prev"></div><input name="name" placeholder="Nama produk" required><input name="price" type="number" min="0" placeholder="Harga (Rp)" required><select name="category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button class="dark full">Tayangkan</button></form>
+    <h2>Tambah produk</h2><form id="np"><input name="name" placeholder="Nama produk" required><button type="button" class="full" data-a="find">🔎 Cari foto otomatis</button><div id="found"></div><small>Atau pakai kamera:</small><label class="upload">📸 <span>Foto produk</span><input name="photo" type="file" accept="image/*" capture="environment"></label><small>Taruh produk di meja, tanpa dipegang.</small><div id="prev"></div><input name="price" type="number" min="0" placeholder="Harga (Rp)" required><select name="category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button class="dark full">Tayangkan</button></form>
     <h2>Ketersediaan</h2>${products.map(p=>`<div class="row"><span>${esc(p.name)}</span><label class="sw"><input type="checkbox" data-avail="${p.id}" ${p.available?'checked':''}>Tersedia</label><button data-a="hide" data-id="${p.id}">Sembunyikan</button></div>`).join('')}<div id="orders"></div>`;
   const n=items().reduce((s,i)=>s+i.n,0);
   $('#app').innerHTML=header()+h+(n&&['home','explore','fav'].includes(view)?`<button class="dark cartbar row" data-a="nav" data-id="cart"><i class="count">${n}</i><span class="grow">Cart<br><small>${n} item</small></span><span>${items().slice(0,4).map(i=>`<img src="${esc(i.p.image)}" alt="">`).join('')}</span></button>`:'');drawNav();
@@ -124,6 +124,8 @@ document.onclick=async e=>{
   const el=e.target.closest('[data-a]');if(!el)return;const{a,id}=el.dataset;
   if(a=='rate')return openRate(+id);
   if(a=='theme')setTheme(id);
+  if(a=='find')return findPhoto(el);
+  if(a=='pickimg')return pickPhoto(el);
   if(a=='update')return checkUpdate(el);
   if(a=='start')return $('#sheet').innerHTML=`<div class="overlay"><div class="pop"><h2>Masuk dulu, yuk</h2><button class="dark full big" data-a="login"><img class="g" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">Lanjutkan dengan Google</button></div></div>`;
   if(a=='login'){$('#sheet').innerHTML='';sessionStorage.robot=1}
@@ -150,14 +152,13 @@ document.onchange=async e=>{const t=e.target;
   if(t.dataset.avail){check(await db.from('products').update({available:t.checked}).eq('id',t.dataset.avail));await refresh()}
   if(t.dataset.proof){const img=(await shrink(t.files[0],900)).toDataURL('image/jpeg',.8);check(await db.rpc('upload_proof',{oid:+t.dataset.proof,img}));render()}
   if(t.dataset.order)check(await db.from('orders').update({status:t.value}).eq('id',t.dataset.order));
-  if(t.name=='photo'&&t.form.id=='np'){shot=null;const go=t.form.querySelector('button'),ld=loader($('#prev'));go.disabled=true;
-    try{const r=await studio(t.files[0],ld.set);await ld.done();shot=r;go.disabled=false;$('#prev').innerHTML=`<img class="qris" src="${shot.url||URL.createObjectURL(shot.blob)}" alt="Hasil foto">`}catch{ld.stop();$('#prev').textContent='Gagal memproses. Cek internet, lalu foto ulang.'}}
+  if(t.name=='photo'&&t.form.id=='np'&&t.files[0])await process(t.files[0],t.form);
 };
 document.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),b=f.querySelector('button');b.disabled=true;
   try{
     if(f.id=='pf'){v.photo=(await shrink(v.photo,200)).toDataURL('image/jpeg',.8);check(await db.from('profiles').insert({...v,id:user.id}));$('#sheet').innerHTML='';await init()}
     if(f.id=='co'){const id=check(await db.rpc('place_order',{cart,p_method:v.method,p_pay:v.pay}));cart={};localStorage.cart='{}';view='account';alert(`Pesanan #${id} dibuat`);await refresh()}
-    if(f.id=='np'){if(!shot)return;const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
+    if(f.id=='np'){if(!shot)return alert('Pilih foto dulu');const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
       check(await db.storage.from('products').upload(path,shot.blob));delete v.photo;
       check(await db.from('products').insert({...v,color:shot.color,image:db.storage.from('products').getPublicUrl(path).data.publicUrl}));shot=null;await refresh()}
   }finally{b.disabled=false}
@@ -166,7 +167,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.1.9';
+const VERSI='v.2.0';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
@@ -204,3 +205,21 @@ addEventListener('popstate',()=>{
   document.querySelector('#stay').onclick=()=>document.querySelector('#exit').remove();
   document.querySelector('#quit').onclick=e=>{e.stopPropagation();leaving=true;e.target.textContent='Tekan kembali sekali lagi';window.close();history.back()};
 });
+
+async function process(file,form){shot=null;const go=form.querySelector('button.dark'),ld=loader($('#prev'));go.disabled=true;
+    try{const r=await studio(file,ld.set);await ld.done();shot=r;go.disabled=false;$('#prev').innerHTML=`<img class="qris" src="${shot.url||URL.createObjectURL(shot.blob)}" alt="Hasil foto">`}catch{ld.stop();$('#prev').textContent='Gagal memproses. Cek internet, lalu foto ulang.'}}
+async function findPhoto(el){
+  const q=el.form.name.value.trim(),box=$('#found');if(!q)return alert('Ketik nama produk dulu');
+  const size=(q.match(/\d+([.,]\d+)?\s*(mg|ml|kg|g|l)\b/i)||[''])[0],norm=x=>String(x||'').toLowerCase().replace(/\s/g,'');
+  el.disabled=true;box.textContent='Mencari…';
+  try{
+    const u='https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20&fields=product_name,quantity,image_front_url&search_terms='+encodeURIComponent(q.replace(size,'').trim());
+    const r=await(await fetch(u)).json(),l=r.products.filter(p=>p.image_front_url).sort((a,b)=>(norm(b.quantity)==norm(size))-(norm(a.quantity)==norm(size))).slice(0,6);
+    box.innerHTML=l.length?`<div class="hits">${l.map(p=>`<button type="button" data-a="pickimg" data-id="${esc(p.image_front_url)}"><img src="${esc(p.image_front_url)}" alt=""><small>${esc(p.product_name)} ${esc(p.quantity)}</small></button>`).join('')}</div>`:'Tidak ketemu. Pakai kamera ya.';
+  }catch{box.textContent='Pencarian gagal. Coba lagi sebentar, atau pakai kamera.'}
+  el.disabled=false;
+}
+async function pickPhoto(el){
+  const form=el.closest('form');$('#found').innerHTML='';
+  try{await process(await(await fetch(el.dataset.id)).blob(),form)}catch{$('#prev').textContent='Foto gagal diambil. Pilih yang lain.'}
+}
