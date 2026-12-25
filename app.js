@@ -74,14 +74,14 @@ async function shrink(file,size){
 }
 async function studio(file,onP){
   const {removeBackground}=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
-  const dl={},small=await new Promise(r=>shrink(file,1000).then(c=>c.toBlob(r,'image/png')));
-  const img=await createImageBitmap(await removeBackground(small,{progress:(k,c,t)=>{if(!t)return;if(k.startsWith('fetch')){dl[k]=[c,t];const v=Object.values(dl);onP(70*v.reduce((a,x)=>a+x[0],0)/v.reduce((a,x)=>a+x[1],0))}else onP(70+25*c/t)}}));
+  const dl={},small=await new Promise(r=>shrink(file,512).then(c=>c.toBlob(r,'image/png')));
+  const img=await createImageBitmap(await removeBackground(small,{model:'isnet_quint8',progress:(k,c,t)=>{if(!t)return;if(k.startsWith('fetch')){dl[k]=[c,t];const v=Object.values(dl);onP(70*v.reduce((a,x)=>a+x[0],0)/v.reduce((a,x)=>a+x[1],0))}else onP(70+25*c/t)}}));
   const t=document.createElement('canvas');t.width=t.height=64;const tx=t.getContext('2d');tx.drawImage(img,0,0,64,64);
   const d=tx.getImageData(0,0,64,64).data;let x=0,y=0;
   for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;const [r,g,b]=[d[i],d[i+1],d[i+2]],mx=Math.max(r,g,b),mn=Math.min(r,g,b),c=mx-mn;if(c<30)continue;
     const h=(mx==r?(g-b)/c:mx==g?(b-r)/c+2:(r-g)/c+4)*Math.PI/3;x+=Math.cos(h)*c;y+=Math.sin(h)*c}
   const hue=x||y?(Math.atan2(y,x)*180/Math.PI+360)%360:265,color=`hsl(${hue} 75% 85%)`;
-  const c=document.createElement('canvas');c.width=c.height=800;const k=c.getContext('2d');
+  const c=document.createElement('canvas');c.width=c.height=450;const k=c.getContext('2d');k.scale(.5625,.5625);
   k.fillStyle=color;k.fillRect(0,0,800,800);const s=Math.min(700/img.width,700/img.height),w=img.width*s,h=img.height*s;
   k.shadowColor='#0004';k.shadowBlur=30;k.shadowOffsetY=18;k.drawImage(img,(800-w)/2,(800-h)/2,w,h);
   return{color,blob:await new Promise(r=>c.toBlob(r,'image/webp',.85))};
@@ -112,7 +112,7 @@ function render(){
     <h2>Tambah produk</h2><form id="np"><input name="name" placeholder="Nama produk" required><button type="button" class="full" data-a="find">🔎 Cari foto otomatis</button><div id="found"></div><small>Atau pakai kamera:</small><label class="upload">📸 <span>Foto produk</span><input name="photo" type="file" accept="image/*" capture="environment"></label><small>Taruh produk di meja, tanpa dipegang.</small><div id="prev"></div><input name="price" type="number" min="0" placeholder="Harga (Rp)" required><select name="category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button class="dark full">Tayangkan</button></form>
     <h2>Ketersediaan</h2>${products.map(p=>`<div class="row av"><span>${esc(p.name)}</span><label class="sw"><input type="checkbox" data-avail="${p.id}" ${p.available?'checked':''}>Tersedia</label><button data-a="hide" data-id="${p.id}">Sembunyikan</button></div>`).join('')}<div id="orders"></div>`;
   const n=items().reduce((s,i)=>s+i.n,0);
-  $('#app').innerHTML=header()+h+(n&&['home','explore','fav'].includes(view)?`<button class="dark cartbar row" data-a="nav" data-id="cart"><i class="count">${n}</i><span class="grow">Cart<br><small>${n} item</small></span><span>${items().slice(0,4).map(i=>`<img src="${esc(i.p.image)}" alt="">`).join('')}</span></button>`:'');drawNav();
+  $('#app').innerHTML=header()+h+(n&&['home','explore','fav'].includes(view)?`<button class="dark cartbar row" data-a="nav" data-id="cart"><i class="count">${n}</i><span class="grow">Cart<br><small>${n} item</small></span><span>${items().slice(0,4).map(i=>`<img src="${esc(i.p.image)}" alt="">`).join('')}</span></button>`:'');drawNav();if(view=='admin')restore();
   if(view=='detail'||view=='cart')$('.cartbar')?.remove();
   if(view=='account'||view=='admin')orders();
 }
@@ -160,7 +160,7 @@ document.onchange=async e=>{const t=e.target;
   if(t.dataset.avail){check(await db.from('products').update({available:t.checked}).eq('id',t.dataset.avail));await refresh()}
   if(t.dataset.proof){const img=(await shrink(t.files[0],900)).toDataURL('image/jpeg',.8);check(await db.rpc('upload_proof',{oid:+t.dataset.proof,img}));render()}
   if(t.dataset.order)check(await db.from('orders').update({status:t.value}).eq('id',t.dataset.order));
-  if(t.name=='photo'&&t.form.id=='np'&&t.files[0])await process(t.files[0],t.form);
+  if(t.name=='photo'&&t.form.id=='np'&&t.files[0])await process(t.files[0]);
 };
 document.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),b=f.querySelector('button');b.disabled=true;
   try{
@@ -173,7 +173,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.2.2';
+const VERSI='v.2.3';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
@@ -199,6 +199,7 @@ const arm=()=>{if(me&&history.state?.g!==1)history.pushState({g:1},'')};
 addEventListener('click',()=>{leaving=false;arm()},true);
 addEventListener('popstate',()=>{
   if(!me)return;if(leaving){history.back();return}
+  if(working){if(!confirm('Batalkan proses foto?')){history.pushState({g:1},'');return}job++;working=false;stage=null}
   history.pushState({g:1},'');
   const open=document.querySelector('#info,.rate,#exit');if(open){open.remove();return}
   if(view!='home'){view=trail.pop()||'home';if(view=='detail'&&!cur)view='home';backing=true;render();backing=false;return}
@@ -207,8 +208,30 @@ addEventListener('popstate',()=>{
   document.querySelector('#quit').onclick=e=>{e.stopPropagation();leaving=true;e.target.textContent='Tekan kembali sekali lagi';window.close();history.back()};
 });
 
-async function process(file,form){shot=null;const go=form.querySelector('button.dark'),ld=loader($('#prev'));go.disabled=true;
-    try{const r=await studio(file,ld.set);await ld.done();shot=r;go.disabled=false;$('#prev').innerHTML=`<img class="qris" src="${shot.url||URL.createObjectURL(shot.blob)}" alt="Hasil foto">`}catch{ld.stop();$('#prev').textContent='Gagal memproses. Cek internet, lalu foto ulang.'}}
+let job=0,working=false,stage=null,draft={};
+const goBtn=()=>{const g=$('#np button.dark');if(g)g.disabled=working};
+async function original(file){
+  const img=await shrink(file,420),c=document.createElement('canvas');c.width=c.height=450;const k=c.getContext('2d');
+  k.fillStyle='#e3d0fb';k.fillRect(0,0,450,450);k.drawImage(img,(450-img.width)/2,(450-img.height)/2);
+  return{color:'#e3d0fb',url:c.toDataURL('image/jpeg',.7),blob:await new Promise(r=>c.toBlob(r,'image/webp',.7))};
+}
+async function process(file){
+  const me_=++job,box=document.createElement('div');stage=box;$('#prev').replaceChildren(box);shot=null;working=true;goBtn();
+  const inner=document.createElement('div');box.append(inner);const ld=loader(inner);
+  const show=r=>{shot=r;working=false;box.innerHTML=`<img class="qris" src="${r.url||URL.createObjectURL(r.blob)}" alt="Hasil foto">`;goBtn()};
+  const help=()=>{const d=document.createElement('div');d.className='row';d.innerHTML='<button type="button">Coba lagi</button><button type="button">Pakai foto asli</button>';
+    d.children[0].onclick=()=>process(file);d.children[1].onclick=async()=>{const n=++job;ld.stop();const r=await original(file);if(n==job)show(r)};box.append(d)};
+  const slow=setTimeout(()=>{if(me_==job&&working)help()},25000);
+  try{const r=await studio(file,ld.set);if(me_!=job)return;await ld.done();if(me_==job)show(r)}
+  catch{if(me_!=job)return;ld.stop();working=false;inner.textContent='Gagal memproses. Cek internet.';if(!box.querySelector('.row'))help();goBtn()}
+  finally{clearTimeout(slow);if(me_!=job)ld.stop()}
+}
+function restore(){
+  const f=$('#np');if(!f)return;for(const[k,v]of Object.entries(draft))if(f.elements[k])f.elements[k].value=v;
+  if(stage&&(working||shot))$('#prev').replaceChildren(stage);goBtn();
+}
+document.addEventListener('input',e=>{if(e.target.form?.id=='np'&&e.target.type!='file')draft[e.target.name]=e.target.value});
+document.addEventListener('change',e=>{if(e.target.name=='category')draft.category=e.target.value});
 async function findPhoto(el){
   const q=el.form.name.value.trim(),box=$('#found');if(!q)return alert('Ketik nama produk dulu');
   const size=(q.match(/\d+([.,]\d+)?\s*(mg|ml|kg|g|l)\b/i)||[''])[0],norm=x=>String(x||'').toLowerCase().replace(/\s/g,'');
@@ -222,7 +245,7 @@ async function findPhoto(el){
 }
 async function pickPhoto(el){
   const form=el.closest('form');$('#found').innerHTML='';
-  try{await process(await(await fetch(el.dataset.id)).blob(),form)}catch{$('#prev').textContent='Foto gagal diambil. Pilih yang lain.'}
+  try{await process(await(await fetch(el.dataset.id)).blob())}catch{$('#prev').textContent='Foto gagal diambil. Pilih yang lain.'}
 }
 
 async function publish(f,v){
@@ -234,7 +257,7 @@ async function publish(f,v){
     const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
     await wait(db.storage.from('products').upload(path,shot.blob));say('Menyimpan produk…');delete v.photo;
     await wait(db.from('products').insert({...v,color:shot.color,image:db.storage.from('products').getPublicUrl(path).data.publicUrl}));
-    d.querySelector('.spin').className='spin ok';say('Produk tayang');d.querySelector('small').textContent='';shot=null;
+    d.querySelector('.spin').className='spin ok';say('Produk tayang');draft={};stage=null;d.querySelector('small').textContent='';shot=null;
     await new Promise(r=>setTimeout(r,1000));d.remove();await refresh();
   }catch(e){d.querySelector('.spin').remove();say('Gagal tayang');d.querySelector('small').textContent=e.message;
     d.querySelector('.pop').insertAdjacentHTML('beforeend','<button class="dark full">Tutup</button>');d.querySelector('button').onclick=()=>d.remove()}
