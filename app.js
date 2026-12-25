@@ -1,3 +1,4 @@
+let trail=[],backing=false,leaving=false;
 const salam=()=>{const h=new Date().getHours();return'Selamat '+(h<11?'pagi':h<15?'siang':h<18?'sore':'malam')};
 let theme='terang';const setTheme=t=>{theme=t;document.documentElement.dataset.theme=t;try{localStorage.theme=t}catch{}};
 try{setTheme(localStorage.theme||'terang')}catch{}
@@ -13,15 +14,15 @@ function openRate(oid){
 }
 let py=null,pd=0;const cord=document.createElement('div');cord.className='cord';cord.innerHTML='<i></i>';document.body.append(cord);
 const pull=h=>{cord.style.height=h+'px';cord.classList.toggle('show',h>0)};
-addEventListener('touchstart',e=>{py=scrollY<=0&&me&&['home','explore','fav'].includes(view)&&!e.target.closest('.overlay,.rate')?e.touches[0].clientY:null;pd=0},{passive:true});
-addEventListener('touchmove',e=>{if(py==null)return;pd=Math.max(0,e.touches[0].clientY-py);cord.style.transition='none';pull(Math.min(200,pd*.6));cord.classList.toggle('ready',pd*.6>90)},{passive:true});
+let px=0;addEventListener('touchstart',e=>{py=scrollY<=0&&me&&['home','explore','fav'].includes(view)&&!e.target.closest('.overlay,.rate,.swipe,.pills')?e.touches[0].clientY:null;px=e.touches[0].clientX;pd=0},{passive:true});
+addEventListener('touchmove',e=>{if(py==null)return;const t=e.touches[0],dy=t.clientY-py,dx=Math.abs(t.clientX-px);if(pd==0){if(dx<12&&Math.abs(dy)<12)return;if(dy<dx*1.8){py=null;return}}pd=Math.max(1,dy);cord.style.transition='none';pull(Math.min(200,pd*.6));cord.classList.toggle('ready',pd*.6>90)},{passive:true});
 addEventListener('touchend',async()=>{if(py==null)return;py=null;cord.style.transition='height .6s cubic-bezier(.3,2,.4,1)';if(pd*.6>90){pull(70);cord.classList.add('lit');try{await refresh()}catch{}setTimeout(()=>{pull(0);cord.className='cord'},700)}else pull(0)});
 const LOGO='<svg class="logo" viewBox="0 0 48 48" aria-label="Logo Bobo"><path d="M16 17v-3a8 8 0 0116 0v3" fill="none" stroke="#1d1c20" stroke-width="3.5"/><rect x="5" y="15" width="38" height="30" rx="13" fill="#b18cf5"/><circle cx="18" cy="28" r="2.8"/><circle cx="30" cy="28" r="2.8"/><path d="M18 35q6 5 12 0" fill="none" stroke="#1d1c20" stroke-width="2.8" stroke-linecap="round"/></svg>';
 const TABS=[['home','⌂','Home'],['explore','◎','Explore'],['cart','🛒','Cart'],['fav','♡','Favorite'],['account','☺','Akun']];
 document.body.insertAdjacentHTML('beforeend',`<nav hidden><i><svg viewBox="0 0 110 76" preserveAspectRatio="none"><path d="M0 0C20 0 18 8 23 19C29 34 40 41 55 41S81 34 87 19C92 8 90 0 110 0V76H0Z"/></svg><b></b></i>${TABS.map(([v,i,l])=>`<button data-a="nav" data-id="${v}"><span>${i}</span>${l}</button>`).join('')}</nav><div class="splash">${LOGO}<b>Bobo Online Store</b></div>`);
 let last;
-function drawNav(){const n=document.querySelector('nav'),x=TABS.findIndex(t=>t[0]==view);n.hidden=false;n.querySelector('i').style.left=x<0?'-200px':`calc(8px + (100% - 16px) * ${(x+.5)/5})`;n.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==x));
-  const m=document.querySelector('#app');if(last!=view){last=view;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0)}}
+function drawNav(){const n=document.querySelector('nav'),x=TABS.findIndex(t=>t[0]==view);n.hidden=false;const i=n.querySelector('i');i.classList.toggle('none',x<0);if(x>=0)i.style.left=`calc(8px + (100% - 16px) * ${(x+.5)/5})`;n.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i==x));
+  const m=document.querySelector('#app');if(last!=view){if(view=='home')trail=[];else if(last&&!backing)trail.push(last);last=view;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0)}}
 const header=()=>{const h=new Date().getHours(),s=h<11?'pagi':h<15?'siang':h<18?'sore':'malam';return`<header>${LOGO}<div class="grow"><b>Bobo Online Store</b><br><small>Belanja dari rumah</small></div><img class="avatar" src="${esc(me.photo)}" alt="Akun" data-a="nav" data-id="account"></header>`};
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a=add],[data-a=addq]');if(!b)return;const img=b.closest('.card,.hero-card,.panel .row,.stack article')?.querySelector('img');if(!img)return;
@@ -127,7 +128,7 @@ document.onclick=async e=>{
   if(a=='start')return $('#sheet').innerHTML=`<div class="overlay"><div class="pop"><h2>Masuk dulu, yuk</h2><button class="dark full big" data-a="login"><img class="g" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">Lanjutkan dengan Google</button></div></div>`;
   if(a=='login'){$('#sheet').innerHTML='';sessionStorage.robot=1}
   if(a=='login')return db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});
-  if(a=='logout'){await db.auth.signOut();localStorage.clear();return location.reload()}
+  if(a=='logout'){await db.auth.signOut();localStorage.removeItem('cart');localStorage.removeItem('fav');cart={};fav=[];user=me=null;admin=false;view='home';last=null;trail=[];$('#app').innerHTML='';document.querySelector('nav').hidden=true;return init()}
   if(a=='nav'){view=id;if(id=='home')await refresh()}
   if(a=='cat')cat=id;
   if(a=='pick'){opened=opened==id?null:id;document.querySelectorAll('.stack article').forEach(x=>x.classList.toggle('open',x.dataset.id==opened));if(opened)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),420);return}
@@ -165,7 +166,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.1.8';
+const VERSI='v.1.9';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
@@ -187,7 +188,19 @@ async function checkUpdate(el){
   }catch{el.textContent='Gagal cek, periksa internet'}
 }
 function fixView(){
-  const m=document.querySelector('meta[name=viewport]');m.content=m.content;
-  setTimeout(()=>{try{if(matchMedia('(display-mode: standalone)').matches&&innerWidth>screen.width*1.3&&!sessionStorage.fx){sessionStorage.fx=1;location.reload()}}catch{}},350);
+  const h=document.documentElement;h.style.zoom='';
+  setTimeout(()=>{const z=innerWidth/screen.width;h.style.zoom=matchMedia('(pointer:coarse)').matches&&z>1.3?z:''},300);
 }
+addEventListener('resize',fixView);fixView();
 addEventListener('pageshow',fixView);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixView()});
+const arm=()=>{if(me&&history.state?.g!==1)history.pushState({g:1},'')};
+addEventListener('click',()=>{leaving=false;arm()},true);
+addEventListener('popstate',()=>{
+  if(!me)return;if(leaving){history.back();return}
+  history.pushState({g:1},'');
+  const open=document.querySelector('#info,.rate,#exit');if(open){open.remove();return}
+  if(view!='home'){view=trail.pop()||'home';if(view=='detail'&&!cur)view='home';backing=true;render();backing=false;return}
+  document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="exit"><div class="pop">${LOGO}<h2>Mau keluar dari toko?</h2><p><small>Masih banyak yang bisa dilihat, lho.</small></p><button class="dark full big" id="stay">Lanjut Belanja</button><button class="full quit" id="quit">Keluar</button></div></div>`);
+  document.querySelector('#stay').onclick=()=>document.querySelector('#exit').remove();
+  document.querySelector('#quit').onclick=e=>{e.stopPropagation();leaving=true;e.target.textContent='Tekan kembali sekali lagi';window.close();history.back()};
+});
