@@ -17,7 +17,7 @@ const pull=h=>{cord.style.height=h+'px';cord.classList.toggle('show',h>0)};
 let px=0;addEventListener('touchstart',e=>{py=scrollY<=0&&me&&['home','explore','fav'].includes(view)&&!e.target.closest('.overlay,.rate,.swipe,.pills')?e.touches[0].clientY:null;px=e.touches[0].clientX;pd=0},{passive:true});
 addEventListener('touchmove',e=>{if(py==null)return;const t=e.touches[0],dy=t.clientY-py,dx=Math.abs(t.clientX-px);if(pd==0){if(dx<12&&Math.abs(dy)<12)return;if(dy<dx*1.8){py=null;return}}pd=Math.max(1,dy);cord.style.transition='none';pull(Math.min(200,pd*.6));cord.classList.toggle('ready',pd*.6>90)},{passive:true});
 addEventListener('touchend',async()=>{if(py==null)return;py=null;cord.style.transition='height .6s cubic-bezier(.3,2,.4,1)';if(pd*.6>90){pull(70);cord.classList.add('lit');try{await refresh()}catch{}setTimeout(()=>{pull(0);cord.className='cord'},700)}else pull(0)});
-const LOGO='<svg class="logo" viewBox="0 0 48 48" aria-label="Logo Bobo"><path d="M16 17v-3a8 8 0 0116 0v3" fill="none" stroke="#1d1c20" stroke-width="3.5"/><rect x="5" y="15" width="38" height="30" rx="13" fill="#b18cf5"/><circle cx="18" cy="28" r="2.8"/><circle cx="30" cy="28" r="2.8"/><path d="M18 35q6 5 12 0" fill="none" stroke="#1d1c20" stroke-width="2.8" stroke-linecap="round"/></svg>';
+const LOGO='<img class="logo" src="logo.png?v=2.4" alt="Logo Bobo">';
 const TABS=[['home','⌂','Home'],['explore','◎','Explore'],['cart','🛒','Cart'],['fav','♡','Favorite'],['account','☺','Akun']];
 document.body.insertAdjacentHTML('beforeend',`<nav hidden><i><svg viewBox="0 0 110 76" preserveAspectRatio="none"><path d="M0 0C20 0 18 8 23 19C29 34 40 41 55 41S81 34 87 19C92 8 90 0 110 0V76H0Z"/></svg><b></b></i>${TABS.map(([v,i,l])=>`<button data-a="nav" data-id="${v}"><span>${i}</span>${l}</button>`).join('')}</nav><div class="splash">${LOGO}<b>Bobo Online Store</b></div>`);
 let last;
@@ -173,7 +173,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.2.3';
+const VERSI='v.2.4';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
