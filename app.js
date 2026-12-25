@@ -102,7 +102,7 @@ function render(){
   if(view=='account')h=`<h1>Akun</h1><p>${esc(me.name)}<br>${esc(me.wa)}<br>${esc(me.ship_address)}</p><h2>Pesanan</h2><div id="orders"></div><h2>Tema</h2><div class="themes">${[['terang','Terang','#f7f5fa,#b18cf5'],['peach','Peach Steel','#fe8254,#3f5a62'],['glass','Glass','#e3202b,#12060a']].map(([k,n,c])=>`<button data-a="theme" data-id="${k}" class="${theme==k?'sel':''}"><i style="background:linear-gradient(135deg,${c})"></i>${n}${theme==k?' ✓':''}</button>`).join('')}</div>${admin?'<button class="dark full" data-a="nav" data-id="admin">Kelola toko</button>':''}<button class="full" data-a="logout">Keluar</button>`;
   if(view=='admin')h=`<h1>Kelola toko</h1><label class="row"><span>Delivery tersedia</span><input style="width:24px" type="checkbox" id="dv" ${delivery?'checked':''}></label>
     <h2>Tambah produk</h2><form id="np"><input name="name" placeholder="Nama produk" required><button type="button" class="full" data-a="find">🔎 Cari foto otomatis</button><div id="found"></div><small>Atau pakai kamera:</small><label class="upload">📸 <span>Foto produk</span><input name="photo" type="file" accept="image/*" capture="environment"></label><small>Taruh produk di meja, tanpa dipegang.</small><div id="prev"></div><input name="price" type="number" min="0" placeholder="Harga (Rp)" required><select name="category">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button class="dark full">Tayangkan</button></form>
-    <h2>Ketersediaan</h2>${products.map(p=>`<div class="row"><span>${esc(p.name)}</span><label class="sw"><input type="checkbox" data-avail="${p.id}" ${p.available?'checked':''}>Tersedia</label><button data-a="hide" data-id="${p.id}">Sembunyikan</button></div>`).join('')}<div id="orders"></div>`;
+    <h2>Ketersediaan</h2>${products.map(p=>`<div class="row av"><span>${esc(p.name)}</span><label class="sw"><input type="checkbox" data-avail="${p.id}" ${p.available?'checked':''}>Tersedia</label><button data-a="hide" data-id="${p.id}">Sembunyikan</button></div>`).join('')}<div id="orders"></div>`;
   const n=items().reduce((s,i)=>s+i.n,0);
   $('#app').innerHTML=header()+h+(n&&['home','explore','fav'].includes(view)?`<button class="dark cartbar row" data-a="nav" data-id="cart"><i class="count">${n}</i><span class="grow">Cart<br><small>${n} item</small></span><span>${items().slice(0,4).map(i=>`<img src="${esc(i.p.image)}" alt="">`).join('')}</span></button>`:'');drawNav();
   if(view=='detail'||view=='cart')$('.cartbar')?.remove();
@@ -167,7 +167,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.2.0';
+const VERSI='v.2.1';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
@@ -188,12 +188,7 @@ async function checkUpdate(el){
     location.reload();
   }catch{el.textContent='Gagal cek, periksa internet'}
 }
-function fixView(){
-  const h=document.documentElement;h.style.zoom='';
-  setTimeout(()=>{const z=innerWidth/screen.width;h.style.zoom=matchMedia('(pointer:coarse)').matches&&z>1.3?z:''},300);
-}
-addEventListener('resize',fixView);fixView();
-addEventListener('pageshow',fixView);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fixView()});
+
 const arm=()=>{if(me&&history.state?.g!==1)history.pushState({g:1},'')};
 addEventListener('click',()=>{leaving=false;arm()},true);
 addEventListener('popstate',()=>{

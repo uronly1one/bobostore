@@ -122,3 +122,6 @@ nav i.none{background:var(--nav)}nav i.none svg,nav i.none b{display:none}
 #exit{z-index:29;text-align:center}.quit{background:none;color:#88848f;font-size:13px}
 .hits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.hits button{border-radius:16px;padding:6px}.hits img{width:100%;height:90px;object-fit:contain}.hits small{display:block;font-size:11px;line-height:1.2}.src{font-size:11px}
 .amount small.src{font-size:11px}
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{overflow-x:clip;max-width:100%}
+.order,.av span{overflow-wrap:anywhere;min-width:0}#app img{max-width:100%}
+.av{gap:8px;margin:8px 0}.av span{flex:1;font-size:14px}.av .sw{margin:0;font-size:13px;flex:none}.av button{flex:none;padding:8px 12px;font-size:13px}
