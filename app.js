@@ -46,11 +46,19 @@ async function init(){
 }
 let sold={};
 const pick=l=>CATS.flatMap(c=>l.filter(p=>p.category==c&&p.available).sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0)||a.r-b.r).slice(0,2));
-async function refresh(){
+const seed={};
+const snapshot=()=>JSON.stringify([products.map(p=>[p.id,p.name,p.price,p.available,p.image]),delivery,sold]);
+let syncing=false;
+async function sync(){
+  if(syncing||!me)return;syncing=true;
+  try{const before=snapshot();await load_data();if(view=='home'&&before!=snapshot())render()}catch{}
+  syncing=false;
+}
+async function refresh(){await load_data();render()}
+async function load_data(){
   products=check(await db.from('products').select().eq('active',true).order('created_at',{ascending:false}));
   delivery=check(await db.from('settings').select().single()).delivery;
-  sold=Object.fromEntries(((await db.rpc('popular')).data||[]).map(x=>[x.id,x.n]));products.forEach(p=>p.r=Math.random());render();
-}
+  sold=Object.fromEntries(((await db.rpc('popular')).data||[]).map(x=>[x.id,x.n]));products.forEach(p=>p.r=seed[p.id]??=Math.random());}
 function profileForm(){
   $('#sheet').innerHTML=`<div class="overlay"><form class="pop" id="pf">${LOGO}<h2>Kenalan dulu, yuk</h2>
   <input name="name" placeholder="Nama sesuai KTP" required>
@@ -131,7 +139,7 @@ document.onclick=async e=>{
   if(a=='login'){$('#sheet').innerHTML='';sessionStorage.robot=1}
   if(a=='login')return db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});
   if(a=='logout'){await db.auth.signOut();localStorage.removeItem('cart');localStorage.removeItem('fav');cart={};fav=[];user=me=null;admin=false;view='home';last=null;trail=[];$('#app').innerHTML='';document.querySelector('nav').hidden=true;return init()}
-  if(a=='nav'){view=id;if(id=='home')await refresh()}
+  if(a=='nav'){view=id;if(id=='home')setTimeout(sync,400)}
   if(a=='cat')cat=id;
   if(a=='pick'){opened=opened==id?null:id;document.querySelectorAll('.stack article').forEach(x=>x.classList.toggle('open',x.dataset.id==opened));if(opened)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),420);return}
   if(a=='open'){cur=products.find(p=>p.id==id);qty=1;view='detail';if(document.startViewTransition){el.style.viewTransitionName='hero';document.startViewTransition(()=>{el.style.viewTransitionName='';render();scrollTo(0,0)});return}}
@@ -158,16 +166,14 @@ document.onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEnt
   try{
     if(f.id=='pf'){v.photo=(await shrink(v.photo,200)).toDataURL('image/jpeg',.8);check(await db.from('profiles').insert({...v,id:user.id}));$('#sheet').innerHTML='';await init()}
     if(f.id=='co'){const id=check(await db.rpc('place_order',{cart,p_method:v.method,p_pay:v.pay}));cart={};localStorage.cart='{}';view='account';alert(`Pesanan #${id} dibuat`);await refresh()}
-    if(f.id=='np'){if(!shot)return alert('Pilih foto dulu');const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
-      check(await db.storage.from('products').upload(path,shot.blob));delete v.photo;
-      check(await db.from('products').insert({...v,color:shot.color,image:db.storage.from('products').getPublicUrl(path).data.publicUrl}));shot=null;await refresh()}
+    if(f.id=='np')await publish(f,v);
   }finally{b.disabled=false}
 };
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 init();
 let sx;document.ontouchstart=e=>sx=e.touches[0].clientX;
 document.ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(view!='detail'||Math.abs(d)<70)return;const i=products.findIndex(p=>p.id==cur.id);cur=products[(i+(d<0?1:-1)+products.length)%products.length];qty=1;render()};
-const VERSI='v.2.1';
+const VERSI='v.2.2';
 document.addEventListener('click',e=>{
   if(e.target.closest('header .logo,.brand'))document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="info"><div class="pop">${LOGO}<h2>Bobo Online Store</h2><p><small>${VERSI}</small></p><div class="log"><b>Ditambahkan</b><ul><li>Peningkatan fitur</li></ul><b>Diperbaiki</b><ul><li>Perbaikan bug dan peningkatan performa</li></ul></div><button class="full" data-a="update">Check update</button><p><small>Developed by Eson Studio</small></p></div></div>`);
   else if(e.target.id=='info')e.target.remove();
@@ -217,4 +223,19 @@ async function findPhoto(el){
 async function pickPhoto(el){
   const form=el.closest('form');$('#found').innerHTML='';
   try{await process(await(await fetch(el.dataset.id)).blob(),form)}catch{$('#prev').textContent='Foto gagal diambil. Pilih yang lain.'}
+}
+
+async function publish(f,v){
+  if(!shot)return alert('Pilih foto dulu');
+  const d=document.createElement('div');d.className='busy';d.innerHTML='<div class="pop"><div class="spin"></div><h2>Mengunggah foto…</h2><small>Jangan tutup aplikasi.</small></div>';
+  document.body.append(d);const say=t=>d.querySelector('h2').textContent=t;
+  const wait=q=>Promise.race([q,new Promise((_,no)=>setTimeout(()=>no(new Error('Terlalu lama, sinyal mungkin lemah. Cek daftar Ketersediaan sebelum mencoba lagi.')),60000))]).then(r=>{if(r.error)throw r.error;return r});
+  try{
+    const path=`${Date.now()}.${shot.blob.type.split('/')[1]}`;
+    await wait(db.storage.from('products').upload(path,shot.blob));say('Menyimpan produk…');delete v.photo;
+    await wait(db.from('products').insert({...v,color:shot.color,image:db.storage.from('products').getPublicUrl(path).data.publicUrl}));
+    d.querySelector('.spin').className='spin ok';say('Produk tayang');d.querySelector('small').textContent='';shot=null;
+    await new Promise(r=>setTimeout(r,1000));d.remove();await refresh();
+  }catch(e){d.querySelector('.spin').remove();say('Gagal tayang');d.querySelector('small').textContent=e.message;
+    d.querySelector('.pop').insertAdjacentHTML('beforeend','<button class="dark full">Tutup</button>');d.querySelector('button').onclick=()=>d.remove()}
 }

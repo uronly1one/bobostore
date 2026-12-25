@@ -125,3 +125,6 @@ nav i.none{background:var(--nav)}nav i.none svg,nav i.none b{display:none}
 html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{overflow-x:clip;max-width:100%}
 .order,.av span{overflow-wrap:anywhere;min-width:0}#app img{max-width:100%}
 .av{gap:8px;margin:8px 0}.av span{flex:1;font-size:14px}.av .sw{margin:0;font-size:13px;flex:none}.av button{flex:none;padding:8px 12px;font-size:13px}
+.busy{position:fixed;inset:0;z-index:40;background:#000a;display:grid;place-items:center;padding:24px;text-align:center}.busy .pop h2{margin:14px 0 6px}
+.spin{width:72px;height:72px;margin:auto;border-radius:50%;border:8px solid #66a3ff44;border-top-color:#0064ff;animation:spin .9s linear infinite}
+.spin.ok{animation:hop .5s;border:0;background:#0064ff;color:#fff;display:grid;place-items:center;font-size:36px}.spin.ok:after{content:"✓"}
