@@ -48,3 +48,5 @@ alter table reviews enable row level security;
 create policy r1 on reviews for select using(user_id=auth.uid() or is_admin());
 create policy r2 on reviews for insert with check(user_id=auth.uid() and exists(select 1 from orders o where o.id=order_id and o.user_id=auth.uid() and o.status='selesai'));
 grant select,insert on reviews to authenticated;
+create function popular() returns table(id bigint,n bigint) language sql security definer set search_path=public as $$select (i->>'id')::bigint,sum((i->>'qty')::int) from orders,jsonb_array_elements(items) i where status<>'batal' group by 1$$;
+grant execute on function popular() to authenticated;
